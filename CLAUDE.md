@@ -42,6 +42,9 @@ Tickerman is Muku's personal stock-research website, built in the style of Stock
 - FINRA consolidatedShortInterest: `sortFields` is rejected unless `settlementDate` is filtered. Send compareFilters only and sort locally.
 - House PTR PDFs: the built-in parser fails on embedded fonts, so they're parsed with pypdf in the nightly Action.
 - stocknest.app's robots.txt disallows Claude, so don't crawl it.
+- Yahoo chart: `range=max` silently returns monthly bars. Ask with `period1=0&period2=<tomorrow>&interval=1d` (fixed in v2.5; before that, anything built on daily prices was really using monthly ones).
+- FRED's `fredgraph.csv` download answers 403 to datacenter servers after a few calls (seen on GitHub runners, probably Vercel too). With `FRED_API_KEY` set, `macro._fred_raw` uses the official API instead. The yield curve uses the US Treasury's own daily CSV (home.treasury.gov), which needs no key.
+- BLS: the `.ics` calendar only covers the current year. The per-release schedule pages (`/schedule/news_release/cpi.htm`, empsit, ppi, jolts, eci) already list next year's dates.
 - India UPI category data has no API: it's kept as monthly CSVs in `data/upi_mcc/`.
 - Earnings call transcripts have no free legitimate source, so link to company IR pages instead.
 
@@ -57,6 +60,6 @@ Done:
 
 In progress: nothing claimed.
 
-Not yet checked against live data (the container can't reach these hosts): Yahoo/Google News RSS, the Fed calendar page HTML (regex in `research._fomc`), the BLS .ics file, and the FMP "stable" endpoints. If one breaks, add it to `tools/diagnose.py` and run the Diagnose workflow.
+Checked live through the Diagnose workflow on Dec 20 2026: news feeds, Fed calendar, BLS schedules, Treasury yield curve, markets, technicals and quant. Not checked yet: FMP and Finnhub, because no key is set yet. If something breaks, add it to `tools/diagnose.py` and run the Diagnose workflow.
 
 Backlog / ideas: free AI summaries (Ollama or Gemini free key), live EU funding calls, alerts.
