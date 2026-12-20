@@ -64,7 +64,9 @@ Done:
 
 - v2.6: `/politicians` list with search and `/politician/:id` portfolio pages (estimated from trades), all House PTRs from this year and last (nightly, incremental), President/VP/cabinet 278-T trades (the first OCR run read 4,855 of Trump's trades, including ASTS buys and sells), Crypto tab and `/asset/:sym` pages, crypto/indices in the main search.
 
-In progress: big-company and VC holdings (claimed by the first account). Queued with it: big-company and VC holdings with source/confidence labels, plus S-1 alerts for backed startups.
+- v2.7: "Who owns what" (`sources/stakes.py`, `web/pages/owners.js`, `/owners`, `/owners/ipos`, `/owners/investor/:id`, `/owners/company/:q`, plus a holders panel on stock pages). Three layers: 13F books of companies/VC firms in `data/stake_investors.json` (nightly into `data/stakes_book.json`); the hand-checked `data/private_stakes.json` (every entry needs source URL, date and confidence: update it by hand when new stakes are reported); VC portfolio pages (nightly into `data/vc_portfolios.json`, robots.txt checked each run; Founders Fund and Kleiner Perkins disallow, so skipped). a16z and Sequoia pages only expose ~20 featured companies in their HTML. IPO watch matches new S-1/F-1 filings against layers 2 and 3.
+
+In progress: nothing claimed.
 
 Checked live through the Diagnose workflow on Dec 20 2026: news feeds, Fed calendar, BLS schedules, Treasury yield curve, markets, technicals and quant. Not checked yet: FMP and Finnhub, because no key is set yet. If something breaks, add it to `tools/diagnose.py` and run the Diagnose workflow.
 
