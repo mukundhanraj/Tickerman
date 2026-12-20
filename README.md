@@ -82,3 +82,4 @@ In your Vercel project add these, then redeploy:
 3. **Who may sign in:** add `ALLOWED_EMAILS` with your Google email (several emails: separate them with commas).
 
 Then open `/account` on the site and press *Sign in with Google*. On the PC version, data is saved in `.cache/accounts.json` instead of a database.
+
