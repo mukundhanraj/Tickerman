@@ -16,6 +16,16 @@ COUNTRIES = json.loads((config.DATA_DIR / "countries.json").read_text(encoding="
 # ---------- FRED ----------
 
 def _fred_raw(series_id):
+    if config.FRED_KEY:  # the official API (free key) is more reliable than the CSV download, which blocks some servers
+        data, at = get_json("https://api.stlouisfed.org/fred/series/observations", ttl="daily",
+                            params={"series_id": series_id, "api_key": config.FRED_KEY, "file_type": "json"})
+        pts = []
+        for o in data.get("observations", []):
+            try:
+                pts.append((o["date"], float(o["value"])))
+            except (KeyError, ValueError):
+                pass
+        return pts, at
     text, at = get_text("https://fred.stlouisfed.org/graph/fredgraph.csv", ttl="daily", params={"id": series_id})
     reader = csv.reader(io.StringIO(text))
     next(reader, None)

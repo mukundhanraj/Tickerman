@@ -59,7 +59,7 @@
             { order, label: 'Yield curve', height: 280, format: v => fmt.num(v, 2) + '%', dots: true }),
           h('div', { class: 'legend small' }, Object.entries(colors).map(([k, c]) => h('span', {}, h('i', { style: `background:${c}` }), k))),
           table([{ label: 'Maturity', get: r => r.maturity }, ...Object.keys(d.curves).map(k => ({ label: k, n: 1, get: r => fmt.pct(d.curves[k].find(p => p.maturity === r.maturity)?.yield, 2) }))], d.curves.Today)),
-        panel('10-year minus 2-year spread (10 years)', '', lineChart(d.spread.map(p => ({ x: p.date, y: p.value })), { zero: true, label: '10y-2y spread', format: v => fmt.num(v, 2) })),
+        panel('10-year minus 2-year spread', h('span', { class: 'small muted' }, d.spread.length ? `since ${fmt.date(d.spread[0].date)} · below 0 = inverted` : ''), lineChart(d.spread.map(p => ({ x: p.date, y: p.value })), { zero: true, label: '10y-2y spread', format: v => fmt.num(v, 2) })),
         h('p', { class: 'small muted' }, d.note)));
     }).catch(e => root.firstElementChild.replaceWith(h('div', { class: 'err' }, e.message)));
   }

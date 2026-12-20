@@ -234,6 +234,42 @@ def _bls():
     return out
 
 
+BLS_PAGES = [("cpi", "CPI inflation", 3), ("empsit", "Jobs report (payrolls, unemployment)", 3), ("ppi", "PPI (producer prices)", 2),
+             ("jolts", "JOLTS job openings", 2), ("eci", "Employment cost index", 2)]
+MON = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+
+
+def _bls_pages():
+    """Each BLS release has a schedule page with a table of upcoming dates (it lists next year before the .ics does)."""
+    out, errors = [], []
+    for slug, label, imp in BLS_PAGES:
+        try:
+            text, _ = get_text(f"https://www.bls.gov/schedule/news_release/{slug}.htm", ttl="slow")
+        except Exception as exc:
+            errors.append(f"{slug}: {str(exc)[:60]}")
+            continue
+        for row in re.findall(r"<tr[^>]*>(.*?)</tr>", text, re.S | re.I):
+            cells = [_clean(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S | re.I)]
+            for c in cells:
+                m = re.match(r"([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),\s*(\d{4})$", c)
+                if m and m.group(1).lower() in MON:
+                    tm = next((re.match(r"(\d{1,2}):(\d{2})\s*([AP]M)", x, re.I) for x in cells if re.match(r"\d{1,2}:\d{2}\s*[AP]M", x, re.I)), None)
+                    hhmm = ""
+                    if tm:
+                        hh = int(tm.group(1)) % 12 + (12 if tm.group(3).upper() == "PM" else 0)
+                        hhmm = f"{hh:02d}:{tm.group(2)} ET"
+                    try:
+                        d = date(int(m.group(3)), MON[m.group(1).lower()], int(m.group(2)))
+                    except ValueError:
+                        continue
+                    out.append({"date": d.isoformat(), "event": label, "source": "BLS", "importance": imp, "time": hhmm,
+                                "note": f"{cells[0]} data" if cells and cells[0] != c else ""})
+                    break
+    if not out and errors:
+        raise RuntimeError("; ".join(errors))
+    return out
+
+
 def _fred_releases(start, end):
     data, _ = get_json("https://api.stlouisfed.org/fred/releases/dates", ttl="daily", params={
         "api_key": config.FRED_KEY, "file_type": "json", "realtime_start": start, "realtime_end": end,
@@ -251,7 +287,7 @@ def calendar_economy(days="60"):
     start = date.today()
     end = start + timedelta(days=int(days))
     events, errors, sources = [], [], []
-    for name, fn in (("Federal Reserve", _fomc), ("BLS", _bls)):
+    for name, fn in (("Federal Reserve", _fomc), ("BLS", _bls), ("BLS schedules", _bls_pages)):
         try:
             got = fn()
             events += got
@@ -269,7 +305,7 @@ def calendar_economy(days="60"):
         if not (start.isoformat() <= e["date"] <= end.isoformat()):
             continue
         k = (e["date"], e["event"])
-        if k not in best or (e.get("time") and not best[k].get("time")):
+        if k not in best or (e.get("time") and not best[k].get("time")) or (e.get("note") and not best[k].get("note")):
             best[k] = e
     rows = sorted(best.values(), key=lambda e: (e["date"], -e["importance"]))
     nxt = next((e for e in rows if e["event"].startswith("FOMC")), None)

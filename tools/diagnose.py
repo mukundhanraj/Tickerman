@@ -21,11 +21,11 @@ def show(name, **kw):
 
 
 from sources import research  # noqa: E402
-for fn in (research._fomc, research._bls):
+for fn in (research._fomc, research._bls, research._bls_pages):
     print(f"===== {fn.__name__}")
     try:
         got = fn()
-        print(len(got), got[:6])
+        print(len(got), [g for g in got if g['date'] >= '2026-12-20'][:8])
     except Exception:
         traceback.print_exc()
 

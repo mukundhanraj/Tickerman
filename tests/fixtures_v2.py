@@ -257,6 +257,21 @@ def route(url, body):
         t = date.today()
         evs = [(t + timedelta(days=5), "Consumer Price Index"), (t + timedelta(days=12), "Employment Situation"), (t + timedelta(days=3), "County Employment and Wages")]
         return "BEGIN:VCALENDAR\n" + "".join(f"BEGIN:VEVENT\nDTSTART:{d:%Y%m%d}T0830\nSUMMARY:{n}\nEND:VEVENT\n" for d, n in evs) + "END:VCALENDAR"
+    if "bls.gov/schedule/news_release/" in url and url.endswith(".htm"):
+        t = date.today() + timedelta(days=5 if "cpi" in url else 12 if "empsit" in url else 20 if "jolts" in url else 9)
+        return (f"<table><thead><tr><th>Reference Month</th><th>Release Date</th><th>Release Time</th></tr></thead><tbody>"
+                f"<tr><td>November 2026</td><td>{t:%b}. {t.day}, {t.year}</td><td>08:30 AM</td></tr>"
+                f"<tr><td>October 2026</td><td>Nov. 13, 2026</td><td>10:00 AM</td></tr></tbody></table>")
+    if "home.treasury.gov" in url:
+        y = int(re.search(r"rates.csv/(\d{4})", url).group(1))
+        cols = ["1 Mo", "2 Mo", "3 Mo", "6 Mo", "1 Yr", "2 Yr", "3 Yr", "5 Yr", "7 Yr", "10 Yr", "20 Yr", "30 Yr"]
+        lines = ["Date," + ",".join(cols)]
+        d = date(y, 12, 18) if y == date.today().year else date(y, 12, 31)
+        while d.year == y and len(lines) < 250:
+            if d.weekday() < 5:
+                lines.append(f"{d:%m/%d/%Y}," + ",".join(f"{3.6 + i * 0.08 + (d.month - 6) * 0.01:.2f}" for i in range(len(cols))))
+            d -= timedelta(days=1)
+        return "\n".join(lines)
     if "api.stlouisfed.org/fred/releases/dates" in url:
         t = date.today()
         return json.dumps({"release_dates": [{"release_id": 53, "release_name": "Gross Domestic Product", "date": (t + timedelta(days=8)).isoformat()},

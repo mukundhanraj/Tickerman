@@ -177,6 +177,8 @@ def check_v25():
     names = [e["event"] for e in ec["events"]]
     assert "CPI inflation" in names and any(n.startswith("FOMC") for n in names) and "GDP" not in names, (names, ec["errors"])
     assert not any("County" in (e.get("note") or "") for e in ec["events"]), "minor BLS releases are left out"
+    assert "JOLTS job openings" in names and any(e["time"] == "08:30 ET" for e in ec["events"] if e["event"] == "JOLTS job openings"), names
+    assert yc["source"] == "US Treasury" and yc["curves"]["Today"][-1]["yield"] > yc["curves"]["Today"][0]["yield"], yc["curves"]
     config.FMP_KEY, config.FINNHUB_KEY, config.FRED_KEY = "k1", "k2", "k3"
     try:
         an = app.ROUTES["stock/analyst"]["fn"](ticker="AAPL")

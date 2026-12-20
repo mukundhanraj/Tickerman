@@ -1,11 +1,11 @@
 """Markets beyond US stocks (indices, crypto, forex, futures and commodities, all from Yahoo's free chart data),
 the Treasury yield curve (FRED, no key), technical indicators and quant statistics worked out from daily prices."""
 import math
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 from core.registry import route
+from core.http import get_text
 from sources import macro, prices
 
 ASSETS = [
@@ -62,38 +62,86 @@ CURVE = [("1M", "DGS1MO"), ("3M", "DGS3MO"), ("6M", "DGS6MO"), ("1Y", "DGS1"), (
          ("5Y", "DGS5"), ("7Y", "DGS7"), ("10Y", "DGS10"), ("20Y", "DGS20"), ("30Y", "DGS30")]
 
 
+TREASURY_COLS = {"1 Mo": "1M", "3 Mo": "3M", "6 Mo": "6M", "1 Yr": "1Y", "2 Yr": "2Y", "3 Yr": "3Y", "5 Yr": "5Y",
+                 "7 Yr": "7Y", "10 Yr": "10Y", "20 Yr": "20Y", "30 Yr": "30Y"}
+
+
+def _treasury_year(year):
+    """Daily par yield curve rates for one year from the US Treasury's own CSV (free, no key)."""
+    import csv
+    import io
+    url = (f"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all")
+    text, _ = get_text(url, ttl="daily" if year == date.today().year else "forever",
+                       params={"type": "daily_treasury_yield_curve", "field_tdr_date_value": str(year), "page": "", "_format": "csv"})
+    out = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        d = row.get("Date") or ""
+        try:
+            m, dd, y = d.split("/")
+            iso = f"{y}-{int(m):02d}-{int(dd):02d}"
+        except ValueError:
+            continue
+        vals = {}
+        for col, mat in TREASURY_COLS.items():
+            try:
+                vals[mat] = float(row[col])
+            except (KeyError, TypeError, ValueError):
+                pass
+        if vals:
+            out[iso] = vals
+    return out
+
+
+def _curve_series():
+    """{maturity: [(date, yield)]} plus the 10y-2y spread, from the Treasury (no key) or FRED (fallback)."""
+    errors, series = [], {}
+    try:
+        days = {}
+        this = date.today().year
+        for y in range(this - 2, this + 1):
+            try:
+                days.update(_treasury_year(y))
+            except Exception as exc:
+                if y >= this - 1:
+                    raise
+                errors.append(f"Treasury {y}: {str(exc)[:60]}")
+        for m, _ in CURVE:
+            series[m] = [(d, v[m]) for d, v in sorted(days.items()) if m in v]
+        series["spread"] = [(d, round(v["10Y"] - v["2Y"], 2)) for d, v in sorted(days.items()) if "10Y" in v and "2Y" in v]
+        if any(series.values()):
+            return series, "US Treasury", errors
+    except Exception as exc:
+        errors.append(f"Treasury: {str(exc)[:100]}")
+    for k, sid in CURVE + [("spread", "T10Y2Y")]:
+        try:
+            series[k] = macro._fred_raw(sid)[0]
+        except Exception as exc:
+            series[k] = []
+            errors.append(f"FRED {sid}: {str(exc)[:60]}")
+    return series, "FRED", errors
+
+
 @route("markets/yield-curve", "US Treasury yield curve today, a month ago and a year ago, plus the 10y-2y spread")
 def yield_curve():
-    errors = []
-
-    def load(sid):
-        for attempt in range(3):  # FRED refuses bursts of requests, so go one at a time and retry
-            try:
-                return macro._fred_raw(sid)[0]
-            except Exception as exc:
-                last = exc
-                time.sleep(1.5 * (attempt + 1))
-        errors.append(f"{sid}: {str(last)[:80]}")
-        return []
-    series = {k: load(sid) for k, sid in CURVE + [("spread", "T10Y2Y")]}
+    series, source, errors = _curve_series()
     last = max((pts[-1][0] for k, pts in series.items() if k != "spread" and pts), default=None)
     if not last:
-        return {"error": "Treasury yields could not be loaded"}
+        return {"error": "Treasury yields could not be loaded (" + "; ".join(errors)[:200] + ")"}
 
     def at(day):
         out = []
         for m, _ in CURVE:
-            pts = [p for p in series[m] if p[0] <= day]
+            pts = [p for p in series.get(m, []) if p[0] <= day]
             out.append({"maturity": m, "yield": pts[-1][1] if pts else None})
         return out
     d0 = date.fromisoformat(last)
-    spread = [{"date": d, "value": v} for d, v in series["spread"] if d >= (d0 - timedelta(days=365 * 10)).isoformat()]
+    spread = [{"date": d, "value": v} for d, v in series.get("spread", []) if d >= (d0 - timedelta(days=365 * 10)).isoformat()]
     s_now = spread[-1]["value"] if spread else None
     return {"as_of": last, "curves": {"Today": at(last), "1 month ago": at((d0 - timedelta(days=30)).isoformat()),
                                       "1 year ago": at((d0 - timedelta(days=365)).isoformat())},
             "spread": spread[::5] + spread[-1:], "spread_now": s_now,
-            "inverted": s_now is not None and s_now < 0, "errors": errors,
-            "note": "Treasury constant-maturity yields from FRED (daily). When the 10-year yields less than the 2-year "
+            "inverted": s_now is not None and s_now < 0, "errors": errors, "source": source,
+            "note": f"Daily Treasury par yield curve rates ({source}). When the 10-year yields less than the 2-year "
                     "(an inverted curve), a recession has often followed within one to two years."}
 
 
