@@ -49,6 +49,13 @@ const { chromium } = require('playwright');
   if (!(await page.innerText('main')).includes('10-year yield')) errors.push('yield curve missing');
   await visit('/quant?t=AAPL,MSFT,NVDA', 'quant', 4000);
   if (!(await page.innerText('main')).includes('Regression')) errors.push('quant regression missing');
+  await visit('/politicians', 'politicians', 2500);
+  const polHref = await page.getAttribute('main a[href^="/politician/"]', 'href').catch(() => null);
+  if (!polHref) errors.push('politician list has no links'); else await visit(polHref, 'politician', 3500);
+  if (polHref) for (const tb of ['Trades', 'Activity']) { await page.click(`main button:text-is("${tb}")`); await page.waitForTimeout(500); }
+  await visit('/markets/crypto', 'markets-crypto', 3500);
+  if (!(await page.innerText('main')).includes('Litecoin')) errors.push('crypto tab missing coins');
+  await visit('/asset/BTC-USD', 'asset-btc', 3500);
   await visit('/calendar/economy', 'calendar-economy', 2500);
   if (!(await page.innerText('main')).includes('CPI inflation')) errors.push('economic calendar missing CPI');
   await visit('/calendar?week=2026-12-14', 'calendar', 2500);

@@ -144,7 +144,7 @@
           h('div', {}, h('div', { class: 'lbl' }, 'Rank'), h('b', {}, d.rank ? `#${d.rank}` : '—')),
           h('div', {}, h('div', { class: 'lbl' }, 'Top holder'), h('b', { class: 'small' }, (d.rows[0] || {}).investor || '—')))));
     card('Congress activity', `/stock/${t}/holdings`, once('stock/politicians', { ticker: t, scan: '60' }), d => h('div', {}, verdictBar(d.verdict, { period: `newest ${d.scanned} House reports` }),
-      d.rows.length ? h('ul', { class: 'mini-list' }, d.rows.slice(0, 4).map(r => h('li', {}, h('span', { class: 'd' }, short(r.traded)), h('span', {}, r.member), typeBadge(r.type, r.type === 'Buy' ? 'buy' : 'sell'), h('span', { class: 'small muted' }, r.amount)))) : ''));
+      d.rows.length ? h('ul', { class: 'mini-list' }, d.rows.slice(0, 4).map(r => h('li', {}, h('span', { class: 'd' }, short(r.traded)), h('span', {}, Tickerman.politicianLink(r.member)), typeBadge(r.type, r.type === 'Buy' ? 'buy' : 'sell'), h('span', { class: 'small muted' }, r.amount)))) : ''));
     return box;
   }
 
@@ -274,17 +274,17 @@
           { label: 'Value', n: 1, get: r => r.value ? k(r.value) : '—' }, { label: 'Details', get: r => h('a', { href: r.url }, 'Form 4') }],
         'No trades of this kind in the newest Form 4 filings. Buys and sells here are open-market trades; grants, option exercises and tax withholding show under Trades.');
     }));
-    sec(root, 'Politician activity (House)').append(asyncBlock(once('stock/politicians', { ticker: t, scan: '120' }), d => {
+    sec(root, 'Politician activity').append(asyncBlock(once('stock/politicians', { ticker: t, scan: '120' }), d => {
       const b = d.buys_2q || {}, s2 = d.sells_2q || {};
       const range = x => x.trades ? `${k(x.low)}–${k(x.high)}` : '$0';
       return h('div', {}, tradeBlock([sumCard('Politician buys · last 2Q', range(b), b.trades || 0, 'good'), sumCard('Politician sells · last 2Q', range(s2), s2.trades || 0, 'bad')],
         d.rows, r => r.type === 'Buy', r => r.type.startsWith('Sell'), [
-          { label: 'Politician', get: r => h('span', {}, h('b', {}, r.member), h('div', { class: 'small muted' }, r.district)) },
+          { label: 'Politician', get: r => h('span', {}, h('b', {}, Tickerman.politicianLink(r.member)), h('div', { class: 'small muted' }, r.district)) },
           { label: 'Published', get: r => fmt.date(r.filed) }, { label: 'Traded', get: r => fmt.date(r.traded) },
           { label: 'Activity', get: r => act(r.type, r.type === 'Buy' ? 'buy' : r.type.startsWith('Sell') ? 'sell' : '') },
           { label: 'Size', n: 1, get: r => size(r.amount) }, { label: 'Price', n: 1, get: r => r.price ? '$' + fmt.num(r.price, 2) : '—' },
           { label: 'Details', get: r => h('a', { href: r.url }, 'Report') }],
-        d.from_prebuilt ? 'No House member reported trading this stock in the last two years of reports.' : `No trades found in the newest ${d.scanned} House reports. The full two-year list fills in after the nightly data run.`),
+        d.from_prebuilt ? 'No politician reported trading this stock in the reports we read (House, President and Vice President).' : `No trades found in the newest ${d.scanned} House reports. The full two-year list fills in after the nightly data run.`),
         h('p', { class: 'small muted' }, 'House members must report trades over $1,000 within 45 days, as a range. Price is the closing price on the trade date. Senate reports: ', h('a', { href: d.senate }, 'Senate eFD search'), '.'));
     }, 'Reading House trade reports'));
     sec(root, 'Famous investors (13F, last quarter)').append(asyncBlock(once('stock/investors', { ticker: t }), d => {

@@ -236,9 +236,9 @@
       state.live ? h('span', {}, h('b', {}, 'Live'), ` · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)
         : h('span', {}, h('b', {}, 'Preview')));
   }
-  const NAV = [['stock', 'Stock'], ['markets', 'Markets'], ['compare', 'Compare'], ['screener', 'Screener'], ['quant', 'Quant'], ['supply', 'Supply chain'], ['calendar', 'Calendar'], ['smart', 'Smart money'], ['portfolio', 'Portfolio']];
+  const NAV = [['stock', 'Stock'], ['markets', 'Markets'], ['politicians', 'Politicians'], ['compare', 'Compare'], ['screener', 'Screener'], ['quant', 'Quant'], ['supply', 'Supply chain'], ['calendar', 'Calendar'], ['smart', 'Smart money'], ['portfolio', 'Portfolio']];
   const STOCK_TABS = [['overview', 'Overview', '▤'], ['score', 'Score', '◎'], ['financials', 'Financials', '▦'], ['holdings', 'Holdings', '◉'], ['shorts', 'Shorts', '↘'], ['events', 'Events', '⚑'], ['dcf', 'DCF calculator', 'Σ']];
-  const TOOLS = [['markets', 'Markets', '◷'], ['compare', 'Compare', '⇄'], ['screener', 'Screener', '≡'], ['quant', 'Quant tools', '∑'], ['supply', 'Supply chain', '⋔'], ['calendar', 'Calendar', '▣'], ['smart', 'Smart money', '♦'], ['portfolio', 'Portfolio', '◫']];
+  const TOOLS = [['markets', 'Markets', '◷'], ['markets/crypto', 'Crypto', '₿'], ['politicians', 'Politicians', '⚑'], ['compare', 'Compare', '⇄'], ['screener', 'Screener', '≡'], ['quant', 'Quant tools', '∑'], ['supply', 'Supply chain', '⋔'], ['calendar', 'Calendar', '▣'], ['smart', 'Smart money', '♦'], ['portfolio', 'Portfolio', '◫']];
   const lastTicker = () => { try { return localStorage.getItem('gains.lastTicker') || 'AAPL'; } catch { return 'AAPL'; } };
   let builtFor = null;
   function buildNav() {
@@ -265,13 +265,29 @@
     try { localStorage.setItem('gains.theme', t); } catch { }
     const b = document.getElementById('theme-btn'); if (b) b.textContent = t === 'light' ? '☾ Dark theme' : '☀ Light theme';
   }
+  // Non-stock assets the main search knows (they open /asset/SYMBOL instead of a stock page).
+  const ASSETS = [['BTC-USD', 'Bitcoin', 'bitcoin btc crypto'], ['ETH-USD', 'Ethereum', 'ethereum eth ether crypto'], ['SOL-USD', 'Solana', 'solana sol crypto'],
+    ['XRP-USD', 'XRP', 'xrp ripple crypto'], ['BNB-USD', 'BNB', 'bnb binance crypto'], ['DOGE-USD', 'Dogecoin', 'dogecoin doge crypto'], ['ADA-USD', 'Cardano', 'cardano ada crypto'],
+    ['TRX-USD', 'TRON', 'tron trx crypto'], ['AVAX-USD', 'Avalanche', 'avalanche avax crypto'], ['LINK-USD', 'Chainlink', 'chainlink link crypto'], ['DOT-USD', 'Polkadot', 'polkadot dot crypto'],
+    ['LTC-USD', 'Litecoin', 'litecoin ltc crypto'], ['BCH-USD', 'Bitcoin Cash', 'bitcoin cash bch crypto'], ['XLM-USD', 'Stellar', 'stellar xlm crypto'], ['SHIB-USD', 'Shiba Inu', 'shiba inu shib crypto'],
+    ['GC=F', 'Gold', 'gold commodity'], ['SI=F', 'Silver', 'silver commodity'], ['CL=F', 'Crude oil (WTI)', 'oil crude wti commodity'], ['NG=F', 'Natural gas', 'natural gas commodity'],
+    ['^GSPC', 'S&P 500', 's&p 500 sp500 spx index'], ['^IXIC', 'Nasdaq Composite', 'nasdaq index'], ['^DJI', 'Dow Jones', 'dow jones index'], ['^NSEI', 'Nifty 50', 'nifty india index'],
+    ['EURUSD=X', 'Euro / dollar', 'euro eur forex'], ['USDINR=X', 'Dollar / rupee', 'rupee inr forex'], ['USDJPY=X', 'Dollar / yen', 'yen jpy forex']];
+  const ASSET_NAMES = Object.fromEntries(ASSETS.map(([s, n]) => [s, n]));
+  const isAsset = t => /[=^]|-USD$/.test(t) || t in ASSET_NAMES;
+  function assetHits(q) {
+    q = q.toLowerCase();
+    return ASSETS.filter(([s, n, kw]) => s.toLowerCase().startsWith(q) || n.toLowerCase().startsWith(q) || kw.split(' ').some(w => w.startsWith(q) && q.length >= 3))
+      .slice(0, 4).map(([s, n]) => ({ ticker: s, name: n, asset: true }));
+  }
+
   function searchBox(onPick, opts = {}) {
     const input = h('input', { type: 'search', placeholder: opts.placeholder || 'Search a stock: ticker or name', 'aria-label': 'Search stocks', autocomplete: 'off', class: 'q' });
     const list = h('div', { class: 'ac', hidden: true, role: 'listbox' });
     let timer, items = [], sel = -1;
-    const pick = it => { list.hidden = true; input.value = opts.keep ? it.ticker : ''; (onPick || (t => go(`/stock/${encodeURIComponent(t.ticker)}`)))(it); };
-    const draw = () => { list.replaceChildren(...items.map((it, i) => h('button', { type: 'button', role: 'option', 'aria-selected': String(i === sel), on: { mousedown: e => { e.preventDefault(); pick(it); } } }, h('b', {}, it.ticker), ' ', h('span', { class: 'muted' }, it.name)))); list.hidden = !items.length; };
-    input.addEventListener('input', () => { clearTimeout(timer); const q = input.value.trim(); if (!q) { items = []; draw(); return; } timer = setTimeout(() => api('sec/search', { q, limit: 8 }).then(r => { items = r; sel = -1; draw(); }).catch(() => { }), 180); });
+    const pick = it => { list.hidden = true; input.value = opts.keep ? it.ticker : ''; (onPick || (t => go(isAsset(t.ticker) ? `/asset/${encodeURIComponent(t.ticker)}` : `/stock/${encodeURIComponent(t.ticker)}`)))(it); };
+    const draw = () => { list.replaceChildren(...items.map((it, i) => h('button', { type: 'button', role: 'option', 'aria-selected': String(i === sel), on: { mousedown: e => { e.preventDefault(); pick(it); } } }, h('b', {}, it.ticker), ' ', h('span', { class: 'muted' }, it.name), it.asset ? h('span', { class: 'badge info' }, 'market') : ''))); list.hidden = !items.length; };
+    input.addEventListener('input', () => { clearTimeout(timer); const q = input.value.trim(); if (!q) { items = []; draw(); return; } timer = setTimeout(() => { const extra = assetHits(q); items = extra; draw(); api('sec/search', { q, limit: 8 }).then(r => { items = [...extra, ...r].slice(0, 10); sel = -1; draw(); }).catch(() => { }); }, 180); });
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); draw(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); draw(); e.preventDefault(); }
@@ -388,5 +404,5 @@
   }
 
   const ctx = { account, googleButton, signOut, h, fmt, api, load, starBtn, isStarred, stars, saveStars, lineChart, bars, table, tabs, offline, go, page, searchBox, get live() { return state.live; }, get hosted() { return state.hosted; } };
-  window.Tickerman = { section, start, ...ctx };
+  window.Tickerman = { section, start, ASSET_NAMES, ...ctx };
 })();

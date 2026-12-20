@@ -57,7 +57,7 @@ CALLS = [
     ("supply/momentum", {"tickers": "MSFT,NVDA"}),
     ("markets/overview", {"group": "Crypto"}), ("markets/yield-curve", {}), ("stock/technicals", {"ticker": "AAPL"}),
     ("quant/analysis", {"tickers": "AAPL,MSFT"}), ("stock/news", {"ticker": "AAPL"}), ("stock/analyst", {"ticker": "AAPL"}),
-    ("calendar/economy", {}),
+    ("calendar/economy", {}), ("politicians/list", {}), ("politicians/list", {"q": "pel"}),
 ]
 
 
@@ -120,6 +120,7 @@ def check_v2():
     assert f["ttm"][-1]["ratios"]["revenue_growth"] is not None and abs(f["ttm"][-1]["ratios"]["revenue_growth"] - 8) < 0.5, "TTM growth"
     check_account()
     check_v25()
+    check_politicians()
     sc = app.ROUTES["supply/chain"]["fn"](ticker="AAPL")
     kinds = {n["ticker"] or n["name"]: n["kind"] for g in sc["groups"].values() for n in g}
     assert kinds.get("MSFT") == "customer" and kinds.get("NVDA") == "customer", kinds
@@ -153,6 +154,18 @@ def check_v2():
     assert status == 200 and b"core.js" in body, "page addresses serve the site"
     status, *_ = app.handle("GET", "/nope.js", "")
     assert status == 404
+
+
+def check_politicians():
+    pl = app.ROUTES["politicians/list"]["fn"]()
+    assert pl["count"] >= 1 and pl["people"][0]["slug"] and pl["people"][0]["trades"] >= 1, pl
+    who = pl["people"][0]
+    pr = app.ROUTES["politicians/profile"]["fn"](slug_id=who["slug"])
+    assert pr["person"]["name"] == who["name"] and pr["trades"] and (pr["holdings"] or pr["sold"]), pr
+    assert abs(sum(b["weight"] for b in pr["holdings"]) - 100) < 1e-6 or not pr["holdings"]
+    first = who["name"].split()[0].lower()
+    assert app.ROUTES["politicians/list"]["fn"](q=first)["count"] >= 1, "search by name"
+    assert app.ROUTES["politicians/list"]["fn"](q="zzzz")["count"] == 0
 
 
 def check_v25():

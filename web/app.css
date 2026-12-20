@@ -296,3 +296,13 @@ ul.news p{margin:4px 0 0;color:var(--mute)}
 .trange .now,.trange .avg{position:absolute;top:-6px;width:3px;height:22px;border-radius:2px;transform:translateX(-50%)}
 .trange .now{background:var(--ink)}.trange .avg{background:var(--accent)}
 .pill .x{background:none;border:0;color:inherit;cursor:pointer;padding:0 0 0 2px;font-size:14px}
+
+/* politicians */
+.pol{display:inline-flex;align-items:center;gap:10px}
+.av{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-style:normal;font-size:11.5px;font-weight:700;color:var(--mute);flex:none}
+.av.lg{width:56px;height:56px;font-size:18px}
+.pol-head{display:flex;align-items:center;gap:16px;margin:0 0 16px}.pol-head h1{margin:0 0 4px}
+.wbars{display:grid;gap:6px;margin:0 0 14px}
+.wb{display:grid;grid-template-columns:70px minmax(0,1fr) 56px;align-items:center;gap:10px;font-size:13px}
+.wb .bar{height:8px;border-radius:5px;background:var(--panel2);overflow:hidden}.wb .bar i{display:block;height:100%;background:var(--accent);border-radius:5px}
+.wb span{text-align:right;color:var(--mute)}

@@ -25,19 +25,19 @@
     }).catch(e => holder.replaceChildren(h('div', { class: 'err' }, e.message)));
   }
 
-  function overview(root) {
+  function overview(root, group) {
     const holder = h('div');
     root.append(h('div', { class: 'spin' }, 'Loading markets…'), holder);
-    api('markets/overview').then(d => {
+    api('markets/overview', group ? { group } : {}).then(d => {
       const grid = h('div', { class: 'panels' });
       for (const g of d.groups) {
         grid.append(panel(g.name, '', table([
-          { label: 'Name', get: r => h('a', { href: '#', on: { click: ev => { ev.preventDefault(); chartFor(r.symbol, r.name, holder); } } }, h('b', {}, r.name), h('div', { class: 'small muted' }, r.symbol)) },
+          { label: 'Name', get: r => h('a', { href: `/asset/${encodeURIComponent(r.symbol)}` }, h('b', {}, r.name), h('div', { class: 'small muted' }, r.symbol)) },
           { label: 'Price', n: 1, get: r => r.error ? h('span', { class: 'small muted', title: r.error }, 'n/a') : price(r.price, g.name) },
           { label: 'Day', n: 1, get: r => chg(r.d1) }, { label: '1M', n: 1, get: r => chg(r.m1) }, { label: 'YTD', n: 1, get: r => chg(r.ytd) }, { label: '1Y', n: 1, get: r => chg(r.y1) },
           { label: '3 months', get: r => r.spark ? spark(r.spark, { label: `${r.name} last 3 months` }) : '' }], g.rows)));
       }
-      root.firstElementChild.replaceWith(h('div', {}, h('p', { class: 'small muted' }, d.note + ' Click a name for its chart.'), grid));
+      root.firstElementChild.replaceWith(h('div', {}, h('p', { class: 'small muted' }, d.note + ' Click a name for its chart and indicators.'), grid));
     }).catch(e => root.firstElementChild.replaceWith(h('div', { class: 'err' }, e.message)));
   }
 
@@ -68,12 +68,25 @@
     path: '/markets/:tab?', nav: 'markets', title: 'Markets',
     render(root, p) {
       const body = h('div');
+      const T = [{ id: 'overview', label: 'Overview' }, { id: 'crypto', label: 'Crypto' }, { id: 'curve', label: 'Bonds & yield curve' }];
       root.append(h('h1', {}, 'Markets'), h('p', { class: 'lede' }, 'Indices, crypto, currencies, commodities, futures and bonds in one place.'),
-        tabs([{ id: 'overview', label: 'Overview' }, { id: 'curve', label: 'Bonds & yield curve' }], id => {
+        tabs(T, id => {
           body.replaceChildren();
-          history.replaceState(null, '', id === 'overview' ? '/markets' : '/markets/curve');
-          (id === 'curve' ? curve : overview)(body);
-        }, p.tab === 'curve' ? 'curve' : 'overview'), body);
+          history.replaceState(null, '', id === 'overview' ? '/markets' : '/markets/' + id);
+          if (id === 'curve') curve(body); else if (id === 'crypto') overview(body, 'Crypto'); else overview(body);
+        }, T.some(t => t.id === p.tab) ? p.tab : 'overview'), body);
+    },
+  });
+
+  // One non-stock asset (crypto, forex, commodity, index): chart, moving averages and indicator signals.
+  page({
+    path: '/asset/:sym', nav: 'markets', title: p => decodeURIComponent(p.sym),
+    render(root, p) {
+      const sym = decodeURIComponent(p.sym).toUpperCase();
+      const name = (Tickerman.ASSET_NAMES || {})[sym] || sym;
+      const holder = h('div');
+      root.append(h('div', { class: 'crumbs' }, h('a', { href: '/markets' }, 'Markets'), h('span', {}, '›'), h('b', {}, name)), h('h1', {}, name, ' ', h('span', { class: 'red' }, sym)), holder);
+      chartFor(sym, name, holder);
     },
   });
 })();
