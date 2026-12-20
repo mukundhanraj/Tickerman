@@ -29,26 +29,49 @@ def get(url, n=1500, raw=False):
         print("GET failed", url, exc)
 
 
-import subprocess, tempfile, os
-from core.http import fetch
-u = "https://www.whitehouse.gov/wp-content/uploads/2026/04/President-Donald-J-Trump-Periodic-Transaction-Report-4.20.26.pdf".replace("Donald-J-", "Donald-J.-")
-data, _ = fetch(u, ttl="forever")
-with tempfile.TemporaryDirectory() as tmp:
-    pdf = os.path.join(tmp, "r.pdf")
-    open(pdf, "wb").write(data)
-    print(subprocess.run(["pdfimages", "-list", "-f", "2", "-l", "2", pdf], capture_output=True, text=True).stdout)
-    subprocess.run(["pdfimages", "-png", "-f", "2", "-l", "2", pdf, os.path.join(tmp, "img")])
-    imgs = sorted(f for f in os.listdir(tmp) if f.startswith("img"))
-    print("IMGS", imgs)
-    variants = []
-    for r in ("300", "400"):
-        b = os.path.join(tmp, "p" + r)
-        subprocess.run(["pdftoppm", "-r", r, "-gray", "-png", "-singlefile", "-f", "2", "-l", "2", pdf, b])
-        variants.append((r, b + ".png"))
-    if imgs:
-        variants.append(("native", os.path.join(tmp, imgs[0])))
-    for name, img in variants:
-        for psm in ("4", "6"):
-            out = subprocess.run(["tesseract", img, "stdout", "--psm", psm], capture_output=True, text=True).stdout
-            print("==== VARIANT", name, "psm", psm)
-            print(out[:1400])
+import urllib.robotparser
+from sources import sec_13f
+CORPS = {"Alphabet": "0001652044", "Amazon": "0001018724", "Nvidia": "0001045810", "Microsoft": "0000789019",
+         "Salesforce": "0001108524", "Intel": "0000050863", "Qualcomm": "0000804328", "Oracle": "0001341439",
+         "Meta": "0001326801", "Apple": "0000320193", "Cisco": "0000858877", "Comcast": "0001166691"}
+for name, cik in CORPS.items():
+    try:
+        f = sec_13f.filings_13f(cik)
+        print("13F", name, cik, len(f), f[0] if f else None)
+        if f:
+            h = sec_13f.holdings_for(cik, f[0])
+            print("   top", [(r["name"], round(r["pct"], 1)) for r in sorted(h["rows"], key=lambda r: -r["value"])[:6]])
+    except Exception as exc:
+        print("13F", name, "error", exc)
+for q in ["KHOSLA VENTURES", "AH CAPITAL MANAGEMENT", "SEQUOIA CAPITAL", "FOUNDERS FUND", "LIGHTSPEED", "ACCEL",
+          "GENERAL CATALYST", "THRIVE CAPITAL", "GREYLOCK", "KLEINER PERKINS", "INDEX VENTURE", "NEW ENTERPRISE ASSOC",
+          "INSIGHT VENTURE", "TIGER GLOBAL", "COATUE", "SOFTBANK GROUP"]:
+    try:
+        rows = sec_13f.fund_search(q, "8")
+        hits = []
+        for r in rows:
+            f = sec_13f.filings_13f(r["cik"], 2)
+            if f:
+                hits.append((r["name"], r["cik"], f[0]["filed"]))
+        print("VC13F", q, hits[:4])
+    except Exception as exc:
+        print("VC13F", q, "error", exc)
+SITES = {"a16z": "https://a16z.com/portfolio/", "Sequoia": "https://sequoiacap.com/our-companies/",
+         "Khosla": "https://www.khoslaventures.com/portfolio/", "Founders Fund": "https://foundersfund.com/portfolio/",
+         "General Catalyst": "https://www.generalcatalyst.com/portfolio", "Accel": "https://www.accel.com/relationships",
+         "Lightspeed": "https://lsvp.com/portfolio/", "Greylock": "https://greylock.com/portfolio/",
+         "Kleiner Perkins": "https://www.kleinerperkins.com/partnerships/", "Index": "https://www.indexventures.com/companies/",
+         "GV": "https://www.gv.com/portfolio/", "NEA": "https://www.nea.com/portfolio", "Thrive": "https://thrivecap.com/companies"}
+for name, url in SITES.items():
+    root = "/".join(url.split("/")[:3])
+    rp = urllib.robotparser.RobotFileParser()
+    try:
+        rp.set_url(root + "/robots.txt"); rp.read()
+        ok = rp.can_fetch(config.USER_AGENT, url)
+    except Exception as exc:
+        ok = f"robots error {exc}"
+    b = get(url, raw=True)
+    t = b.decode("utf-8", "replace") if b else ""
+    print("SITE", name, "robots_ok", ok, "len", len(t), "json-ld" if "application/ld+json" in t else "",
+          "next" if "__NEXT_DATA__" in t else "", "links", len(re.findall(r"<a ", t)))
+    print("   sample", re.findall(r">([A-Z][A-Za-z0-9.&' ]{2,30})</", t)[:40])
