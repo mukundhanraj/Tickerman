@@ -23,9 +23,12 @@ jobs:
           GAINS_CACHE_DIR: /tmp/gains-cache
         run: python3 tools/build_market.py
       - name: Commit the new data
+        if: always()   # keep the market table even if the investor step fails
         run: |
-          git config user.name "gains-data-bot"
-          git config user.email "gains-data-bot@users.noreply.github.com"
-          git add data/market.json data/superinvestors_book.json
-          git diff --cached --quiet || git commit -m "Nightly data $(date -u +%F)"
+          git config user.name "tickerman-data-bot"
+          git config user.email "tickerman-data-bot@users.noreply.github.com"
+          git add data/market.json data/superinvestors_book.json 2>/dev/null || git add data/market.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Nightly data $(date -u +%F)"
+          git pull --rebase
           git push

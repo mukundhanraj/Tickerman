@@ -398,7 +398,7 @@ def load(ticker):
     latest_shares = dei_shares[max(dei_shares)] if dei_shares else None
     out = {"fetched_at": at, "cik": who["cik"], "ticker": who["ticker"] or (sub.get("tickers") or [""])[0],
            "name": data.get("entityName") or sub.get("name") or who["name"], "sic": sub.get("sic", ""),
-           "industry": sub.get("sicDescription", ""), "exchange": ", ".join(sub.get("exchanges") or []),
+           "industry": sub.get("sicDescription", ""), "exchange": ", ".join(e for e in (sub.get("exchanges") or []) if e),
            "fiscal_year_end": sub.get("fiscalYearEnd", ""), "website": sub.get("website", ""),
            "state": sub.get("stateOfIncorporation", ""), "description": sub.get("description", ""),
            "shares_outstanding": latest_shares or (ttm[-1].get("shares_outstanding") if ttm else None)

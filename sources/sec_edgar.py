@@ -170,7 +170,7 @@ def company(q):
             f["important"] = any(c in IMPORTANT_8K for c in codes)
     return {"fetched_at": at, "cik": who["cik"], "ticker": who["ticker"] or (sub.get("tickers") or [""])[0],
             "name": sub.get("name") or who["name"], "industry": sub.get("sicDescription", ""),
-            "exchange": ", ".join(sub.get("exchanges") or []), "state": sub.get("stateOfIncorporation", ""),
+            "exchange": ", ".join(e for e in (sub.get("exchanges") or []) if e), "state": sub.get("stateOfIncorporation", ""),
             "fiscal_year_end": sub.get("fiscalYearEnd", ""), "filings": filings}
 
 

@@ -102,10 +102,13 @@ def build_table(progress=lambda s: None, with_sic=True, with_prices=True):
                 sub, _ = submissions(r["cik"])
             except Exception:
                 continue
-            r["sic"] = sub.get("sic", "")
-            r["industry"] = sub.get("sicDescription", "")
-            r["exchange"] = ", ".join(sub.get("exchanges") or [])
-            r.update(earnings_dates(sub))
+            try:
+                r["sic"] = sub.get("sic") or ""
+                r["industry"] = sub.get("sicDescription") or ""
+                r["exchange"] = ", ".join(e for e in (sub.get("exchanges") or []) if e)
+                r.update(earnings_dates(sub))
+            except Exception as exc:  # one odd SEC record must not stop the whole build
+                progress(f"skipped details for {r.get('ticker')}: {exc}")
     if with_prices:
         progress("share prices")
         add_prices(rows)
