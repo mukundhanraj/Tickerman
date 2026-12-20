@@ -44,9 +44,11 @@ for e in json.loads(b.decode("utf-8", "replace")).get("viewentry", []):
     txt = list(ed[0].get("text", {}).values())[0] if ed and ed[0].get("text") else ""
     cats.append((e.get("@position"), txt, e.get("@children")))
 print("categories", len(cats))
-for pos, txt, n in cats:
-    if any(k in txt for k in ("Trump", "Vance", "Bessent", "Lutnick")):
-        print("CAT", pos, n, txt)
-        b2 = get(base + f"/PAS+Index?ReadViewEntries&outputformat=JSON&Start={pos}&Expand={pos}&Count=60", raw=True)
-        for e in json.loads(b2.decode("utf-8", "replace")).get("viewentry", [])[:40]:
-            print("  ENTRY", e.get("@position"), e.get("@unid"), json.dumps(e.get("entrydata"))[:500])
+print("ALLCATS", " || ".join(t for _, t, _ in cats))
+import pypdf  # noqa: E402
+for u in ("/201/Presiden.nsf/PAS+Index/FE9B4FD2E26CCFAC85258D7100343B09/$FILE/Scott-Bessent-12.05.2025-278T.pdf",
+          "/201/Presiden.nsf/PAS+Index/8C12E5475578E84385258D5C00345940/$FILE/Howard-Lutnick-11.05.2025-278T.pdf"):
+    b = get("https://extapps2.oge.gov" + u, raw=True)
+    if b:
+        r = pypdf.PdfReader(io.BytesIO(b))
+        print("PDF", u, len(r.pages), repr("\n".join((p.extract_text() or "") for p in r.pages[:2])[:3000]))
