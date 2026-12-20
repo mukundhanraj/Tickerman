@@ -26,7 +26,8 @@ def _yahoo_symbol(t):
 
 def _yahoo(ticker):
     data, at = get_json(f"https://query1.finance.yahoo.com/v8/finance/chart/{_yahoo_symbol(ticker)}", ttl="daily",
-                        params={"range": "max", "interval": "1d", "events": "div,split"})
+                        params={"period1": "0", "period2": str(int(time.time() // 86400 * 86400 + 86400)), "interval": "1d", "events": "div,split"})
+    # range=max makes Yahoo silently switch to monthly bars, so ask for an explicit date span with daily bars instead.
     res = (data.get("chart") or {}).get("result") or []
     if not res:
         raise FetchError("Yahoo: no data for " + ticker)

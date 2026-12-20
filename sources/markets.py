@@ -1,6 +1,7 @@
 """Markets beyond US stocks (indices, crypto, forex, futures and commodities, all from Yahoo's free chart data),
 the Treasury yield curve (FRED, no key), technical indicators and quant statistics worked out from daily prices."""
 import math
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
@@ -63,13 +64,18 @@ CURVE = [("1M", "DGS1MO"), ("3M", "DGS3MO"), ("6M", "DGS6MO"), ("1Y", "DGS1"), (
 
 @route("markets/yield-curve", "US Treasury yield curve today, a month ago and a year ago, plus the 10y-2y spread")
 def yield_curve():
+    errors = []
+
     def load(sid):
-        try:
-            return macro._fred_raw(sid)[0]
-        except Exception:
-            return []
-    with ThreadPoolExecutor(6) as ex:
-        series = dict(zip([c[0] for c in CURVE] + ["spread"], ex.map(load, [c[1] for c in CURVE] + ["T10Y2Y"])))
+        for attempt in range(3):  # FRED refuses bursts of requests, so go one at a time and retry
+            try:
+                return macro._fred_raw(sid)[0]
+            except Exception as exc:
+                last = exc
+                time.sleep(1.5 * (attempt + 1))
+        errors.append(f"{sid}: {str(last)[:80]}")
+        return []
+    series = {k: load(sid) for k, sid in CURVE + [("spread", "T10Y2Y")]}
     last = max((pts[-1][0] for k, pts in series.items() if k != "spread" and pts), default=None)
     if not last:
         return {"error": "Treasury yields could not be loaded"}
@@ -86,7 +92,7 @@ def yield_curve():
     return {"as_of": last, "curves": {"Today": at(last), "1 month ago": at((d0 - timedelta(days=30)).isoformat()),
                                       "1 year ago": at((d0 - timedelta(days=365)).isoformat())},
             "spread": spread[::5] + spread[-1:], "spread_now": s_now,
-            "inverted": s_now is not None and s_now < 0,
+            "inverted": s_now is not None and s_now < 0, "errors": errors,
             "note": "Treasury constant-maturity yields from FRED (daily). When the 10-year yields less than the 2-year "
                     "(an inverted curve), a recession has often followed within one to two years."}
 
