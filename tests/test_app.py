@@ -53,6 +53,7 @@ CALLS = [
     ("stock/shorts", {"ticker": "AAPL"}), ("stock/stakes", {"ticker": "AAPL"}), ("stock/investors", {"ticker": "AAPL"}),
     ("smart/investors", {}), ("politicians/recent", {"limit": "5"}), ("stock/politicians", {"ticker": "AAPL", "scan": "5"}),
     ("market/status", {}), ("screener/table", {}), ("calendar/earnings", {"week": "2026-12-14"}),
+    ("portfolio/analysis", {"holdings": "AAPL:10,MSFT:5,BADTICKER:1"}),
 ]
 
 
@@ -82,6 +83,10 @@ def check_v2():
     assert round(q["2025-09-30"]["revenue"]) == round(200e9 * 1.08 ** 9 * 0.29), "Q4 = year minus nine months"
     assert round(q["2025-06-30"]["operating_cash_flow"]) == round(70e9 * 1.07 ** 9 * 0.25), "cash-flow quarter from year-to-date figures"
     assert f["ttm"][-1]["ratios"]["revenue_growth"] is not None and abs(f["ttm"][-1]["ratios"]["revenue_growth"] - 8) < 0.5, "TTM growth"
+    pa = app.ROUTES["portfolio/analysis"]["fn"](holdings="AAPL:10,MSFT:5")
+    assert 1 <= pa["risk"] <= 10 and pa["risk_label"], pa
+    assert [f["years"] for f in pa["forecast"]] == [1, 3, 5] and all(f["bad"] < f["middle"] < f["good"] for f in pa["forecast"]), pa["forecast"]
+    assert abs(sum(s["weight"] for s in pa["stocks"]) - 1) < 1e-9
     ov = app.ROUTES["stock/overview"]["fn"](ticker="AAPL")
     assert ov["multiples"]["pe"] and ov["multiples"]["market_cap"], "multiples need a price"
     assert sum(1 for b in ov["bands"] if b["enough"]) >= 5, ov["bands"]

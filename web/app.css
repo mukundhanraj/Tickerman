@@ -258,3 +258,6 @@ details.more .menu a{padding:8px 12px;border-radius:6px}
 }
 .panel .minis{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
 nav#nav a{flex:none}
+.risk-parts{display:grid;gap:12px;margin:14px 0}
+.rp-top{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:4px}
+.bar.r>i{background:var(--bad)}
