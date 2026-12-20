@@ -1,0 +1,66 @@
+# Tickerman: notes for Claude
+
+Tickerman is Muku's personal stock-research website, built in the style of StockNest. It is for personal use only and runs on free tiers. Two Claude accounts work on this repo. **Pull before you start, push small commits often, and keep this file current** (update "Status" when you finish something).
+
+## Workflow between the two accounts
+- Run `git pull --rebase origin main` first. Commit straight to `main` in small commits, then push with `git pull -q --rebase origin main && git push origin HEAD:main`. Vercel redeploys on every push.
+- Before starting a feature, check "In progress" below. Claim it by editing this file and pushing that change first, so the other account doesn't build the same thing.
+- Commit author: `-c user.name="Muku" -c user.email="31735733+Mukundhan1@users.noreply.github.com"`. Don't put model names in commits.
+
+## Muku's rules
+- Use free data sources only and stay on free tiers (Vercel Hobby, Upstash free). Personal use only.
+- The product is called **Tickerman** everywhere in the UI. Keep the env names `GAINS_*` and the localStorage keys `gains.*` on purpose, because Muku's settings and saved data depend on them.
+- Every release zip carries its version in the filename (`Tickerman-website-vX.Y.zip`), and the `VERSION` file is bumped to match. Zips and a source copy go in Muku's project files, not in the repo.
+- It should feel like a website, not a desktop app.
+- Muku often writes by voice, so wording can be garbled. Read for intent.
+- Read and write files with `encoding="utf-8"` (Windows mojibake bit us before).
+
+## Architecture
+- **Backend**: Python standard library only, plus optional `pypdf` in the nightly Action.
+  - `app.py` provides `handle(method, path, query, auth_header, cookie, body, ctype)`. It runs as a local server (`python app.py`, also via `Start Tickerman.bat`) and on Vercel through `wsgi.py` and `api/index.py`, with `vercel.json` routing everything to it.
+  - `/api/<route>` endpoints come from `@route("group/name")` functions in `sources/*.py`, which are auto-loaded through `core/registry.py`. Copy `sources/_template.py` to add one.
+  - `core/http.py` provides `fetch`, `get_json` and `get_text`, with a disk cache under `.cache/` and TTLs `live` (10 minutes), `daily`, `slow` and `forever`. `FetchError` shows the host only: **never leak API keys in errors**.
+  - `core/account.py` handles Google sign-in (an ID token checked at tokeninfo), an HMAC `tm_session` cookie, the `ALLOWED_EMAILS` gate, and syncing the `gains.*` localStorage keys to Upstash Redis (or `.cache/accounts.json` locally).
+- **Frontend**: vanilla JS, no build step. `web/index.html`, `web/core.js` (path router `Tickerman.page({path,nav,title,render})`, sidebar/nav, `ctx` helpers, account sync), `web/charts.js` (SVG charts), `web/pages/*.js` (stock, compare, screener, supply, calendar, smart, portfolio, account, home) and `web/sections/*.js` (the older research sections). The styling is a dark StockNest-like theme with a light toggle (`web/app.css`).
+- **Nightly data**: `.github/workflows/nightly-data.yml` runs `tools/build_market.py`, which builds `data/market.json` (the screener universe), `data/superinvestors_book.json` (13F) and `data/politicians.json` (House PTR PDFs via pypdf), then commits them. The Action needs the repo secret `GAINS_CONTACT_EMAIL`. You can dispatch it with `gh api -X POST repos/mukundhanraj/Tickerman/actions/workflows/nightly-data.yml/dispatches -f ref=main`.
+- **Diagnose**: `.github/workflows/diagnose.yml` runs `tools/diagnose.py` on GitHub runners, so you can see real API responses there. Cloud Claude containers usually can't reach SEC, FINRA, Yahoo or FRED.
+
+## Tests
+- `python3 tests/test_app.py` runs every route against offline fixtures (`tests/fixtures.py`, `tests/fixtures_v2.py`). It must print ALL PASSED.
+- Browser check: run `python3 tests/test_app.py --serve` (port 8765) in one shell, then `node tests/browser_check.js` (Playwright). It must print BROWSER OK.
+- When you add a route, add a fixture, a CALLS entry and assertions.
+
+## Env vars (Vercel → Settings → Environment Variables)
+- `GAINS_CONTACT_EMAIL`: needed, because SEC returns 403 without a contact in the User-Agent.
+- `GAINS_PASSWORD`: optional basic-auth gate.
+- `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, `KV_REST_API_URL`, `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_*`), and optional `TICKERMAN_SECRET`: sign-in and sync.
+- Optional free keys: `TIINGO_KEY` (prices fallback), `FMP_API_KEY` and `FINNHUB_API_KEY` (analyst targets, estimates, news), `FRED_API_KEY` (economic release calendar), and an AI summaries key (see `sources/ai_summary.py`).
+
+## Data source quirks
+- SEC: send a User-Agent with a contact email. getcurrent `count` must be 10, 20, 40, 80 or 100. 13F lists come from the browse-edgar getcompany atom feed.
+- Prices: Yahoo chart API, then Stooq, then Tiingo. **Never spoof browser headers or use cookie/crumb tricks**: this was refused as access bypass. The same applies to PIB (pib.gov.in returns 403, so the site links to it instead).
+- FINRA consolidatedShortInterest: `sortFields` is rejected unless `settlementDate` is filtered. Send compareFilters only and sort locally.
+- House PTR PDFs: the built-in parser fails on embedded fonts, so they're parsed with pypdf in the nightly Action.
+- stocknest.app's robots.txt disallows Claude, so don't crawl it.
+- India UPI category data has no API: it's kept as monthly CSVs in `data/upi_mcc/`.
+- Earnings call transcripts have no free legitimate source, so link to company IR pages instead.
+
+## Status
+Done:
+- v2.0: website, stock pages, score, DCF, compare, screener, smart money.
+- v2.1: Tickerman rename and UI.
+- v2.2: portfolio risk score and forecast.
+- v2.3: Google sign-in sync.
+- v2.4: Congress trades, FINRA fix, Holdings Trades/Buys/Sells tabs, supply-chain flowchart `/supply/:ticker`.
+
+In progress (v2.5, started by account 1):
+- `sources/markets.py` is written but not yet tested or wired: `markets/overview` (indices, crypto, forex, commodities, futures via Yahoo), `markets/yield-curve` (FRED), `stock/technicals` (SMA/EMA/MACD/RSI/Bollinger) and `quant/analysis` (correlation, beta, regression, drawdown).
+- Still to do in v2.5:
+  - `stock/news` (Yahoo + Google News RSS, Finnhub if keyed).
+  - `stock/analyst` (FMP/Finnhub targets, ratings, forward EPS and forward P/E).
+  - `calendar/economy` (Fed FOMC page, plus FRED release dates if keyed).
+  - Pages: /markets, /quant, and stock tabs Technicals, News and Analysts.
+  - A calendar Economy tab.
+  - Tests, VERSION 2.5 and a README update.
+
+Backlog / ideas: free AI summaries (Ollama or Gemini free key), live EU funding calls, alerts.
