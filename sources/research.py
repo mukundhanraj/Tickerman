@@ -91,7 +91,12 @@ FMP = "https://financialmodelingprep.com/stable/"
 
 
 def _fmp(path, **params):
-    data, _ = get_json(FMP + path, ttl="daily", params={**params, "apikey": config.FMP_KEY})
+    try:
+        data, _ = get_json(FMP + path, ttl="daily", params={**params, "apikey": config.FMP_KEY})
+    except Exception as exc:
+        if "402" in str(exc):
+            raise ValueError("FMP's free plan doesn't include this stock (it only covers a short list of sample symbols)") from None
+        raise
     if isinstance(data, dict) and (data.get("Error Message") or data.get("error")):
         raise ValueError((data.get("Error Message") or data.get("error"))[:140])
     return data
@@ -100,10 +105,12 @@ def _fmp(path, **params):
 @route("stock/analyst", "Analyst price targets, ratings and forward EPS (needs a free FMP or Finnhub key)")
 def stock_analyst(ticker):
     t = ticker.upper().strip()
-    out = {"ticker": t, "keys": {"fmp": bool(config.FMP_KEY), "finnhub": bool(config.FINNHUB_KEY)}, "errors": []}
-    if not (config.FMP_KEY or config.FINNHUB_KEY):
-        out["setup"] = ("Analyst data needs a free key. Sign up at financialmodelingprep.com (FMP_API_KEY) and/or "
-                        "finnhub.io (FINNHUB_API_KEY), then add them in Vercel → Settings → Environment Variables and redeploy.")
+    out = {"ticker": t, "keys": {"alphavantage": bool(config.ALPHAVANTAGE_KEY), "fmp": bool(config.FMP_KEY), "finnhub": bool(config.FINNHUB_KEY)},
+           "errors": [], "sources": []}
+    if not (config.ALPHAVANTAGE_KEY or config.FMP_KEY or config.FINNHUB_KEY):
+        out["setup"] = ("Analyst data needs a free key. The best free one is Alpha Vantage (ALPHAVANTAGE_API_KEY): price targets, "
+                        "ratings, forward P/E and EPS estimates for any US stock. Finnhub (FINNHUB_API_KEY) adds the rating trend. "
+                        "Add them in Vercel → Settings → Environment Variables and redeploy.")
         return out
     price = None
     try:
@@ -112,11 +119,13 @@ def stock_analyst(ticker):
     except Exception:
         pass
     out["price"] = price
-    if config.FMP_KEY:
+    if config.ALPHAVANTAGE_KEY:
+        _alphavantage(t, price, out)
+    if config.FMP_KEY and not (out.get("target") and out.get("estimates")):
         try:
             pt = _fmp("price-target-consensus", symbol=t)
             pt = pt[0] if isinstance(pt, list) and pt else pt if isinstance(pt, dict) else None
-            if pt:
+            if pt and not out.get("target"):
                 out["target"] = {k: pt.get(k) for k in ("targetHigh", "targetLow", "targetConsensus", "targetMedian")}
                 if price and pt.get("targetConsensus"):
                     out["target"]["upside"] = (pt["targetConsensus"] / price - 1) * 100
@@ -125,11 +134,13 @@ def stock_analyst(ticker):
         try:
             g = _fmp("grades-consensus", symbol=t)
             g = g[0] if isinstance(g, list) and g else g if isinstance(g, dict) else None
-            if g:
+            if g and not out.get("ratings"):
                 out["ratings"] = {k: g.get(k) for k in ("strongBuy", "buy", "hold", "sell", "strongSell", "consensus")}
         except Exception as exc:
             out["errors"].append(f"Ratings: {str(exc)[:120]}")
         try:
+            if out.get("estimates"):
+                raise StopIteration
             est = _fmp("analyst-estimates", symbol=t, period="annual", limit=10) or []
             rows = sorted(({"date": e.get("date", ""), "eps": e.get("epsAvg"), "eps_low": e.get("epsLow"), "eps_high": e.get("epsHigh"),
                             "revenue": e.get("revenueAvg"), "analysts": e.get("numAnalystsEps")} for e in est if isinstance(e, dict)),
@@ -142,6 +153,8 @@ def stock_analyst(ticker):
                 out["forward_year"] = nxt["date"][:4]
                 if price and nxt["eps"] > 0:
                     out["forward_pe"] = price / nxt["eps"]
+        except StopIteration:
+            pass
         except Exception as exc:
             out["errors"].append(f"Estimates: {str(exc)[:120]}")
     if config.FINNHUB_KEY:
@@ -154,6 +167,9 @@ def stock_analyst(ticker):
                 out["ratings"] = {**{k: r[k] for k in ("strongBuy", "buy", "hold", "sell", "strongSell")}, "consensus": None}
         except Exception as exc:
             out["errors"].append(f"Recommendation trend: {str(exc)[:120]}")
+    fmp_free = [e for e in out["errors"] if "free plan doesn't include" in e]
+    if len(fmp_free) > 1:
+        out["errors"] = [e for e in out["errors"] if e not in fmp_free] + ["FMP: " + fmp_free[0].split(": ", 1)[1]]
     r = out.get("ratings")
     if r and not r.get("consensus"):
         score = _rating_score(r)
@@ -162,6 +178,60 @@ def stock_analyst(ticker):
     if r:
         r["score"] = _rating_score(r)
     return out
+
+
+def _num(v):
+    try:
+        f = float(v)
+        return f if f == f else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _alphavantage(t, price, out):
+    """Alpha Vantage free key: company OVERVIEW (target, rating counts, forward P/E) and EARNINGS_ESTIMATES."""
+    def call(fn):
+        data, _ = get_json("https://www.alphavantage.co/query", ttl="daily", params={"function": fn, "symbol": t, "apikey": config.ALPHAVANTAGE_KEY})
+        if isinstance(data, dict) and (data.get("Information") or data.get("Note") or data.get("Error Message")):
+            raise ValueError((data.get("Information") or data.get("Note") or data.get("Error Message"))[:140])
+        return data
+    try:
+        ov = call("OVERVIEW")
+        tp = _num(ov.get("AnalystTargetPrice"))
+        if tp:
+            out["target"] = {"targetConsensus": tp, "targetHigh": None, "targetLow": None, "targetMedian": None,
+                             "upside": (tp / price - 1) * 100 if price else None}
+        counts = {k: int(_num(ov.get("AnalystRating" + k[0].upper() + k[1:])) or 0) for k in ("strongBuy", "buy", "hold", "sell", "strongSell")}
+        if sum(counts.values()):
+            out["ratings"] = {**counts, "consensus": None}
+        fpe = _num(ov.get("ForwardPE"))
+        if fpe and fpe > 0:
+            out["forward_pe"] = fpe
+            if price:
+                out["forward_eps"] = price / fpe
+        out["sources"].append("Alpha Vantage")
+    except Exception as exc:
+        out["errors"].append(f"Alpha Vantage overview: {str(exc)[:120]}")
+    try:
+        est = call("EARNINGS_ESTIMATES").get("estimates") or []
+        rows = []
+        for e in est:
+            if "year" not in (e.get("horizon") or "").lower():
+                continue
+            rows.append({"date": e.get("date", ""), "eps": _num(e.get("eps_estimate_average")), "eps_low": _num(e.get("eps_estimate_low")),
+                         "eps_high": _num(e.get("eps_estimate_high")), "revenue": _num(e.get("revenue_estimate_average")),
+                         "analysts": int(_num(e.get("eps_estimate_analyst_count")) or 0) or None})
+        rows.sort(key=lambda r: r["date"])
+        if rows:
+            out["estimates"] = rows
+            future = [r for r in rows if r["date"] >= date.today().isoformat() and r["eps"]]
+            if future:
+                out["forward_eps"] = future[0]["eps"]
+                out["forward_year"] = future[0]["date"][:4]
+                if price and future[0]["eps"] > 0:
+                    out["forward_pe"] = price / future[0]["eps"]
+    except Exception as exc:
+        out["errors"].append(f"Alpha Vantage estimates: {str(exc)[:120]}")
 
 
 def _rating_score(r):

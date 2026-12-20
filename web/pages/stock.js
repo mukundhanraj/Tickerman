@@ -436,8 +436,8 @@
       const wrap = h('div');
       if (d.setup) {
         wrap.append(panel('Analyst data is off', '', h('p', {}, d.setup),
-          h('ol', { class: 'small' }, h('li', {}, 'Make a free account at ', h('a', { href: 'https://site.financialmodelingprep.com/developer/docs' }, 'financialmodelingprep.com'), ' and copy your API key. Add it in Vercel as ', h('code', {}, 'FMP_API_KEY'), '.'),
-            h('li', {}, 'Optional: a free key from ', h('a', { href: 'https://finnhub.io/register' }, 'finnhub.io'), ' as ', h('code', {}, 'FINNHUB_API_KEY'), ' (rating trend and more news).'),
+          h('ol', { class: 'small' }, h('li', {}, 'Get a free key at ', h('a', { href: 'https://www.alphavantage.co/support/#api-key' }, 'alphavantage.co'), ' (takes a minute). Add it in Vercel as ', h('code', {}, 'ALPHAVANTAGE_API_KEY'), '. It covers price targets, ratings, forward P/E and EPS estimates for any US stock (25 look-ups a day, each kept for 6 hours).'),
+            h('li', {}, 'Optional: a free key from ', h('a', { href: 'https://finnhub.io/register' }, 'finnhub.io'), ' as ', h('code', {}, 'FINNHUB_API_KEY'), ' (monthly rating trend and more news).'),
             h('li', {}, 'Redeploy in Vercel. This tab then shows price targets, ratings, forward EPS and forward P/E.'))));
         return wrap;
       }
@@ -472,7 +472,8 @@
             { label: 'EPS range', n: 1, get: e => e.eps_low != null ? `$${fmt.num(e.eps_low, 2)} – $${fmt.num(e.eps_high, 2)}` : '—' },
             { label: 'Revenue', n: 1, get: e => money(e.revenue) }, { label: 'P/E at today\'s price', n: 1, get: e => d.price && e.eps > 0 ? x(d.price / e.eps) : '—' }, { label: 'Analysts', n: 1, get: e => e.analysts ?? '—' }], d.estimates)));
       }
-      if (d.errors && d.errors.length) wrap.append(h('p', { class: 'small muted' }, 'Some parts did not load: ' + d.errors.join(' · ')));
+      if (d.errors && d.errors.length) wrap.append(h('p', { class: 'small muted' }, 'Some parts did not load: ' + d.errors.join(' · '), !d.keys?.alphavantage ? h('span', {}, ' Tip: a free ', h('a', { href: 'https://www.alphavantage.co/support/#api-key' }, 'Alpha Vantage key'), ' (ALPHAVANTAGE_API_KEY in Vercel) covers every US stock.') : ''));
+      if (d.sources && d.sources.length) wrap.append(h('p', { class: 'small muted' }, 'Analyst data from ' + d.sources.join(', ') + '.'));
       return wrap;
     }, 'Loading analyst views'));
   }

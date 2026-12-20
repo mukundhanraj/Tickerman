@@ -192,8 +192,15 @@ def check_v25():
         assert "Finnhub only" in [i["title"] for i in nw["items"]]
         status, ctype, body, _ = app.handle("GET", "/api/stock/analyst", "ticker=AAPL")
         assert b"k1" not in body and b"k2" not in body, "keys never reach the browser"
+        config.ALPHAVANTAGE_KEY = "k4"
+        an = app.ROUTES["stock/analyst"]["fn"](ticker="AAPL")
+        assert an["target"]["targetConsensus"] == 310.5 and an["ratings"]["buy"] == 22 and len(an["estimates"]) == 2, an
+        assert an["forward_eps"] == 9.5 and "Alpha Vantage" in an["sources"] and not an["errors"], an
+        config.FMP_KEY = config.FINNHUB_KEY = ""
+        an = app.ROUTES["stock/analyst"]["fn"](ticker="AAPL")
+        assert an["target"] and not an.get("setup"), "Alpha Vantage alone is enough"
     finally:
-        config.FMP_KEY = config.FINNHUB_KEY = config.FRED_KEY = ""
+        config.FMP_KEY = config.FINNHUB_KEY = config.FRED_KEY = config.ALPHAVANTAGE_KEY = ""
 
 
 def check_routes():

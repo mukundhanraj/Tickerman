@@ -40,6 +40,7 @@ DATA_GOV_IN_KEY = os.environ.get("DATA_GOV_IN_KEY", "")  # free key from data.go
 # Free keys for analyst data, news and the economic calendar (each feature switches on when its key is set).
 FMP_KEY = os.environ.get("FMP_API_KEY", "").strip()          # financialmodelingprep.com: targets, ratings, estimates
 FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()  # finnhub.io: recommendation trends, company news
+ALPHAVANTAGE_KEY = (os.environ.get("ALPHAVANTAGE_API_KEY") or os.environ.get("ALPHA_VANTAGE_API_KEY") or "").strip()  # alphavantage.co: targets, ratings, forward P/E, EPS estimates (25 calls/day free)
 FRED_KEY = os.environ.get("FRED_API_KEY", "").strip()        # fred.stlouisfed.org: economic release dates
 
 # SEC allows at most 10 requests a second; we stay well under it.

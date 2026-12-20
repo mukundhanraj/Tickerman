@@ -239,6 +239,15 @@ def route(url, body):
                            {"headline": "Finnhub only", "url": "https://x/2", "source": "CNBC", "datetime": 1766000000, "summary": "s"}])
     if "finnhub.io/api/v1/stock/recommendation" in url:
         return json.dumps([{"period": "2026-12-01", "strongBuy": 10, "buy": 20, "hold": 8, "sell": 1, "strongSell": 0}])
+    if "alphavantage.co/query" in url and "OVERVIEW" in url:
+        return json.dumps({"Symbol": "AAPL", "AnalystTargetPrice": "310.5", "AnalystRatingStrongBuy": "8", "AnalystRatingBuy": "22",
+                           "AnalystRatingHold": "9", "AnalystRatingSell": "1", "AnalystRatingStrongSell": "0", "ForwardPE": "30.1"})
+    if "alphavantage.co/query" in url and "EARNINGS_ESTIMATES" in url:
+        y = date.today().year
+        return json.dumps({"symbol": "AAPL", "estimates": [
+            {"date": f"{y + k}-09-30", "horizon": "fiscal year", "eps_estimate_average": str(8.5 + k), "eps_estimate_high": str(9 + k),
+             "eps_estimate_low": str(8 + k), "eps_estimate_analyst_count": "31", "revenue_estimate_average": str(4.3e11 + k * 2e10)} for k in (0, 1)]
+            + [{"date": f"{y}-03-31", "horizon": "next fiscal quarter", "eps_estimate_average": "2.1"}]})
     if "financialmodelingprep.com/stable/price-target-consensus" in url:
         return json.dumps([{"symbol": "AAPL", "targetHigh": 400, "targetLow": 200, "targetConsensus": 300, "targetMedian": 305}])
     if "financialmodelingprep.com/stable/grades-consensus" in url:

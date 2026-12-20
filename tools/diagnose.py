@@ -1,57 +1,37 @@
 """Calls live data sources from a GitHub runner and prints short summaries, to check parsing against real responses.
-Run by the "Diagnose sources" workflow (cloud Claude sessions can't reach most of these hosts). Edit freely."""
+Run by the "Diagnose sources" workflow (cloud Claude sessions can't reach most of these hosts). Edit freely.
+Optional keys come from repository secrets of the same names; they are never printed."""
 import json
 import sys
 import traceback
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+import config  # noqa: E402
 from core.registry import load_sources, ROUTES  # noqa: E402
 load_sources()
+print("keys set:", {k: bool(getattr(config, k)) for k in ("FMP_KEY", "FINNHUB_KEY", "ALPHAVANTAGE_KEY", "FRED_KEY")})
 
 
 def show(name, **kw):
     print(f"===== {name} {kw}")
     try:
-        out = ROUTES[name]["fn"](**kw)
-        print(json.dumps(out, default=str)[:1500])
+        print(json.dumps(ROUTES[name]["fn"](**kw), default=str)[:2500])
     except Exception:
         traceback.print_exc()
 
 
-from sources import research  # noqa: E402
-for fn in (research._fomc, research._bls, research._bls_pages):
-    print(f"===== {fn.__name__}")
-    try:
-        got = fn()
-        print(len(got), [g for g in got if g['date'] >= '2026-12-20'][:8])
-    except Exception:
-        traceback.print_exc()
-
-from core.http import get_text  # noqa: E402
-ics, _ = get_text("https://www.bls.gov/schedule/news_release/bls.ics", ttl=0)
-import re  # noqa: E402
-ds = sorted(re.findall(r"DTSTART[^:]*:(\d{8})", ics))
-print("BLS ics events", len(ds), "first", ds[:1], "last", ds[-3:], "head", ics[:300])
-for u in ("https://www.bls.gov/schedule/2027_sched_list.htm", "https://www.bls.gov/schedule/news_release/cpi.htm"):
-    try:
-        t, _ = get_text(u, ttl=0)
-        print("=====", u, len(t), re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t))[:1500])
-    except Exception as exc:
-        print("=====", u, "failed", exc)
-for sid in ("DGS2", "DGS1MO"):
-    try:
-        t, _ = get_text("https://fred.stlouisfed.org/graph/fredgraph.csv", ttl=0, params={"id": sid})
-        print("FRED", sid, len(t), t[:80].replace("\n", " | "), "...", t[-60:].replace("\n", " | "))
-    except Exception as exc:
-        print("FRED", sid, "failed", exc)
-show("calendar/economy")
-show("stock/news", ticker="NVDA", limit="5")
-show("markets/overview", group="Crypto")
-show("markets/overview", group="Forex")
-show("markets/yield-curve")
-show("stock/technicals", ticker="AAPL", days="3")
-show("prices/history", ticker="AAPL", range="1m")
-show("quant/analysis", tickers="AAPL,MSFT", years="1")
-show("stock/analyst", ticker="AAPL")
+for t in ("LLY", "AAPL"):
+    show("stock/analyst", ticker=t)
+if config.FMP_KEY:  # which FMP endpoints the free plan allows for LLY, with FMP's exact message (key not printed)
+    for path, extra in (("price-target-consensus", ""), ("grades-consensus", ""), ("analyst-estimates", "&period=annual&limit=3"),
+                        ("quote", ""), ("profile", "")):
+        url = f"https://financialmodelingprep.com/stable/{path}?symbol=LLY{extra}&apikey={config.FMP_KEY}"
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                print("FMP", path, r.status, r.read()[:200])
+        except urllib.error.HTTPError as e:
+            print("FMP", path, e.code, e.read()[:300])
