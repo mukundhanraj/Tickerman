@@ -37,23 +37,16 @@ get(base + "?OpenDatabase", 2000)
 get("https://extapps2.oge.gov/web/OGE.nsf/Officials%20Individual%20Disclosures%20Search%20Collection?OpenForm", 2500)
 
 import json  # noqa: E402
-start, cat, shown = 1, None, 0
-while start < 6000:
-    b = get(base + f"/PAS+Index?ReadViewEntries&outputformat=JSON&ExpandView&Count=1000&Start={start}", raw=True)
-    if not b:
-        break
-    ents = json.loads(b.decode("utf-8", "replace")).get("viewentry", [])
-    print("page", start, len(ents))
-    for e in ents:
-        ed = e.get("entrydata", [])
-        if ed and ed[0].get("@category"):
-            cat = list(ed[0].get("text", {}).values())[0] if ed[0].get("text") else str(ed[0])
-            if "Trump" in cat or "Vance" in cat or "Bessent" in cat:
-                print("CAT", e.get("@position"), cat)
-            continue
-        if cat and ("Trump" in cat or "Vance" in cat) and shown < 15:
-            shown += 1
-            print("ENTRY", e.get("@position"), e.get("@unid"), json.dumps(ed)[:700])
-    if len(ents) < 1000:
-        break
-    start += 1000
+b = get(base + "/PAS+Index?ReadViewEntries&outputformat=JSON&Count=500", raw=True)
+cats = []
+for e in json.loads(b.decode("utf-8", "replace")).get("viewentry", []):
+    ed = e.get("entrydata", [])
+    txt = list(ed[0].get("text", {}).values())[0] if ed and ed[0].get("text") else ""
+    cats.append((e.get("@position"), txt, e.get("@children")))
+print("categories", len(cats))
+for pos, txt, n in cats:
+    if any(k in txt for k in ("Trump", "Vance", "Bessent", "Lutnick")):
+        print("CAT", pos, n, txt)
+        b2 = get(base + f"/PAS+Index?ReadViewEntries&outputformat=JSON&Start={pos}&Expand={pos}&Count=60", raw=True)
+        for e in json.loads(b2.decode("utf-8", "replace")).get("viewentry", [])[:40]:
+            print("  ENTRY", e.get("@position"), e.get("@unid"), json.dumps(e.get("entrydata"))[:500])
