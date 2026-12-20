@@ -17,8 +17,11 @@ PORT = int(os.environ.get("GAINS_PORT", "8000"))
 
 # The SEC asks every automated client to identify itself with a name and contact email.
 # Set GAINS_CONTACT_EMAIL to your own email before running (see README).
-CONTACT_EMAIL = os.environ.get("GAINS_CONTACT_EMAIL", "")
-USER_AGENT = f"Tickerman/2.0 ({CONTACT_EMAIL or 'personal research use'})"
+# TICKERMAN_CONTACT_EMAIL and CONTACT_EMAIL work too.
+CONTACT_EMAIL = next((os.environ[k].strip().strip('"').strip("'") for k in ("GAINS_CONTACT_EMAIL", "TICKERMAN_CONTACT_EMAIL", "CONTACT_EMAIL")
+                      if os.environ.get(k, "").strip()), "")
+# The SEC's own example format: "Company Name admin@example.com".
+USER_AGENT = f"Tickerman personal research {CONTACT_EMAIL}" if CONTACT_EMAIL else f"Tickerman/{VERSION} (personal research use)"
 
 # How long each kind of data is kept before it is fetched again (seconds).
 TTL = {

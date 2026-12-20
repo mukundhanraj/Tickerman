@@ -7,6 +7,7 @@ the data sources in sources/ (free government APIs), caching what they return.
 """
 import json
 import mimetypes
+import os
 import sys
 import traceback
 import urllib.parse
@@ -49,7 +50,8 @@ def _authorised(header):
 
 def api(name, query_string):
     if name == "health":
-        return 200, {"ok": True, "contact_set": bool(config.CONTACT_EMAIL), "version": config.VERSION,
+        return 200, {"ok": True, "contact_set": bool(config.CONTACT_EMAIL), "contact_looks_valid": "@" in config.CONTACT_EMAIL,
+                     "contact_env_names": sorted(k for k in os.environ if "CONTACT" in k.upper()), "version": config.VERSION,
                      "hosted": config.HOSTED}
     if name == "routes":
         return 200, {k: {"description": v["description"], "params": v["params"]} for k, v in sorted(ROUTES.items())}
