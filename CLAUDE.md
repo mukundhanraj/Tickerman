@@ -62,9 +62,9 @@ Done:
 
 - v2.5: `sources/markets.py` (markets/overview, markets/yield-curve, stock/technicals, quant/analysis) and `sources/research.py` (stock/news, stock/analyst, calendar/economy). Pages `/markets`, `/quant`, stock tabs Analysts/Technicals/News, and the calendar Economy tab. Analyst data stays off until `FMP_API_KEY`/`FINNHUB_API_KEY` are set; the economic calendar adds FRED releases with `FRED_API_KEY`.
 
-- v2.6 (in progress): `/politicians` list with search and `/politician/:id` portfolio pages (estimated from trades), all House PTRs from this year and last (nightly, incremental), President/VP/cabinet 278-T trades, Crypto tab and `/asset/:sym` pages, crypto/indices in the main search.
+- v2.6: `/politicians` list with search and `/politician/:id` portfolio pages (estimated from trades), all House PTRs from this year and last (nightly, incremental), President/VP/cabinet 278-T trades (the first OCR run read 4,855 of Trump's trades, including ASTS buys and sells), Crypto tab and `/asset/:sym` pages, crypto/indices in the main search.
 
-In progress: v2.6 politicians (claimed by the first account). Next queued: big-company and VC holdings with source/confidence labels, plus S-1 alerts for backed startups.
+In progress: big-company and VC holdings (claimed by the first account). Queued with it: big-company and VC holdings with source/confidence labels, plus S-1 alerts for backed startups.
 
 Checked live through the Diagnose workflow on Dec 20 2026: news feeds, Fed calendar, BLS schedules, Treasury yield curve, markets, technicals and quant. Not checked yet: FMP and Finnhub, because no key is set yet. If something breaks, add it to `tools/diagnose.py` and run the Diagnose workflow.
 
