@@ -35,11 +35,30 @@ get(base + "/PAS+Index?OpenView&Count=30", 3000)
 get(base + "/PAS+Index?ReadViewEntries&outputformat=JSON&Count=5", 3000)
 get(base + "?OpenDatabase", 2000)
 get("https://extapps2.oge.gov/web/OGE.nsf/Officials%20Individual%20Disclosures%20Search%20Collection?OpenForm", 2500)
-pdf = get("https://extapps2.oge.gov/201/Presiden.nsf/PAS+Index/AC43530823BD60D485258E27002DDEF7/$FILE/Donald-J-Trump-06.25.2026-278T.pdf".replace(" ", "%20"), raw=True)
-if pdf:
-    import pypdf
-    r = pypdf.PdfReader(io.BytesIO(pdf))
-    print("pages", len(r.pages))
-    txt = "\n".join((p.extract_text() or "") for p in r.pages[:3])
-    print(txt[:5000])
-    print("ASTS in pdf:", "ASTS" in "\n".join((p.extract_text() or "") for p in r.pages))
+
+# House PTRs that gave no trades
+import pypdf  # noqa: E402
+for doc in ("2026/20037991", "2026/20035553"):
+    b = get(f"https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/{doc}.pdf", raw=True)
+    if b:
+        t = "\n".join((p.extract_text() or "") for p in pypdf.PdfReader(io.BytesIO(b)).pages)
+        print("TEXT", doc, len(t), repr(t[:1800]))
+
+# OGE view: every entry, to find Trump/Vance reports and their columns
+import json  # noqa: E402
+b = get(base + "/PAS+Index?ReadViewEntries&outputformat=JSON&ExpandView&Count=3000", raw=True)
+if b:
+    d = json.loads(b.decode("utf-8", "replace"))
+    ents = d.get("viewentry", [])
+    print("entries", len(ents))
+    cat = None
+    shown = 0
+    for e in ents:
+        cols = [list(c.get("text", {}).values())[0] if c.get("text") else c for c in e.get("entrydata", [])]
+        if e.get("entrydata") and e["entrydata"][0].get("@category"):
+            cat = cols[0]
+            continue
+        if cat and ("Trump" in cat or "Vance" in cat) and shown < 12:
+            shown += 1
+            print("ENTRY", cat, "|", e.get("@unid"), "|", json.dumps(e.get("entrydata"))[:600])
+get(base + "/PAS+Index/AC43530823BD60D485258E27002DDEF7?OpenDocument", 2500)
