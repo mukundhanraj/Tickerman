@@ -121,6 +121,7 @@ def check_v2():
     check_account()
     check_v25()
     check_politicians()
+    check_officials()
     sc = app.ROUTES["supply/chain"]["fn"](ticker="AAPL")
     kinds = {n["ticker"] or n["name"]: n["kind"] for g in sc["groups"].values() for n in g}
     assert kinds.get("MSFT") == "customer" and kinds.get("NVDA") == "customer", kinds
@@ -166,6 +167,32 @@ def check_politicians():
     first = who["name"].split()[0].lower()
     assert app.ROUTES["politicians/list"]["fn"](q=first)["count"] >= 1, "search by name"
     assert app.ROUTES["politicians/list"]["fn"](q="zzzz")["count"] == 0
+
+
+def check_officials():
+    from sources import officials, supplychain
+    real = supplychain._tickers
+    supplychain._tickers = lambda: [{"ticker": "ABT", "title": "ABBOTT LABORATORIES"}, {"ticker": "MA", "title": "Mastercard Inc"},
+                                    {"ticker": "ASTS", "title": "AST SpaceMobile, Inc."}, {"ticker": "FIS", "title": "Fidelity National Information Services, Inc."}]
+    officials._index.clear()
+    try:
+        ocr = ["1 ABBOTT LABS INC COM lourchaso 4/17/2026 \n2 AST SPACEMOBILE INC CL A sale 4/17/2026 \n"
+               "3 ALLY FINL INC PERP-D NT 7.1000% 12/31/49 ourchase 4/27/2026 \n"
+               "4 MASTERCARD INCORPORATED salo 4/17/2026 Yes $1 000 001 \u2022 $5 000 000\n"
+               "Yes $250 001 \u2022 S500 000 \nYos $1,000 001 -$5,000 000\nVos $100 001-$250000"]
+        tr = officials.parse_278t(ocr)
+        assert [t["ticker"] for t in tr] == ["ABT", "ASTS", "", "MA"], tr
+        assert [t["type"] for t in tr] == ["Buy", "Sell", "Buy", "Sell"] and tr[2]["asset_type"] == "Bond", tr
+        assert tr[0]["amount"] == "$250,001 - $500,000" and tr[3]["amount"] == "$1,000,001 - $5,000,000", tr
+        typed = ["Filer's Information Integrity.gov\n3 BGC Group, Inc. (BGC) Class B See Endnote Sale 10/06/2025 No Over $50,000,000\n"
+                 "4 Fidelity National Information Services See Endnote Purchase 10/06/2025 No $250,001 -\n$500,000\n"]
+        tr = officials.parse_278t(typed)
+        assert [(t["ticker"], t["type"], t["amount"]) for t in tr] == [("BGC", "Sell", "Over $50,000,000"),
+                                                                    ("FIS", "Buy", "$250,001 - $500,000")], tr
+        assert officials._date_from("Periodic-Transaction-Report-0.6.25.26-1".replace("-", " ")) == "2026-06-25"
+    finally:
+        supplychain._tickers = real
+        officials._index.clear()
 
 
 def check_v25():

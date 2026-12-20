@@ -339,26 +339,44 @@ def _prebuilt_politicians():
         return None
 
 
-def build_politicians(progress=print, limit=800):
-    """Read the newest House trade reports (this year and last) for the nightly data file."""
+def build_politicians(progress=print, limit=4000):
+    """Read every House trade report from this year and last (plus executive-branch 278-T reports) for the nightly
+    data file. Reports already read on an earlier night are reused, so each night only downloads the new ones."""
+    prev = {f["url"]: f for f in ((_prebuilt_politicians() or {}).get("filings") or [])}
     y = date.today().year
     filings = house_filings(y)
     try:
         filings += house_filings(y - 1)
     except Exception:
         pass
-    out, readable = [], 0
+    out, readable, fetched = [], 0, 0
     for i, f in enumerate(filings[:limit]):
-        if i % 50 == 0:
-            progress(f"House reports: {i}/{min(limit, len(filings))}")
-        try:
-            content, _ = fetch(f["url"], ttl="forever")
-            trades = parse_ptr(content)
-        except Exception:
-            trades = []
+        if i % 100 == 0:
+            progress(f"House reports: {i}/{min(limit, len(filings))} ({fetched} downloaded)")
+        old = prev.get(f["url"])
+        if old is not None and "trades" in old:
+            trades = old["trades"]
+        else:
+            try:
+                content, _ = fetch(f["url"], ttl="forever")
+                fetched += 1
+                trades = parse_ptr(content)
+            except Exception:
+                trades = []
         readable += bool(trades)
-        out.append(dict(f, trades=trades, readable=bool(trades)))
-    return {"built": time.time(), "filings": out, "readable": readable}
+        out.append(dict(f, chamber="House", trades=trades, readable=bool(trades)))
+    covers = "House trade reports from this year and last"
+    try:
+        from sources import officials
+        execs = officials.build(prev, progress)
+        out += execs
+        readable += sum(1 for f in execs if f["readable"])
+        if execs:
+            covers += ", plus the President's and senior officials' OGE 278-T reports"
+    except Exception as exc:
+        progress(f"Executive-branch reports skipped: {exc}")
+    out.sort(key=lambda f: f["filed"], reverse=True)
+    return {"built": time.time(), "filings": out, "readable": readable, "covers": covers}
 
 
 def recent_trades(limit=60):

@@ -1,6 +1,8 @@
 /* Politicians: searchable list of everyone with reported trades, and a portfolio page per person (laid out like ETF holdings). */
 (function () {
   const { h, fmt, api, page, table, tabs, barChart } = Tickerman;
+  // a stock link, or the security's name when the report gave no ticker (bonds, private funds, unmatched names)
+  const sym = x => x.ticker ? h('a', { href: `/stock/${encodeURIComponent(x.ticker)}`, title: x.asset || '' }, h('b', {}, x.ticker)) : h('span', { class: 'small', title: x.asset || '' }, (x.asset || '?').slice(0, 34));
   const panel = (title, more, ...kids) => h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, title, more || ''), ...kids);
   const k = v => v == null ? '—' : fmt.usd(v);
   const range = (lo, hi) => lo == null ? '—' : hi && hi !== lo ? `${k(lo)}–${k(hi)}` : k(lo);
@@ -53,9 +55,9 @@
         const hold = () => tabBody.replaceChildren(
           panel(`Estimated holdings (${d.holdings.length})`, h('span', { class: 'small muted' }, 'from reported trades'),
             d.holdings.length ? h('div', {},
-              h('div', { class: 'wbars' }, d.holdings.slice(0, 12).map(b => h('div', { class: 'wb' }, h('a', { href: `/stock/${encodeURIComponent(b.ticker)}` }, h('b', {}, b.ticker)), h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(1, b.weight).toFixed(1)}%` })), h('span', {}, fmt.pct(b.weight, 1))))),
+              h('div', { class: 'wbars' }, d.holdings.slice(0, 12).map(b => h('div', { class: 'wb' }, sym(b), h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(1, b.weight).toFixed(1)}%` })), h('span', {}, fmt.pct(b.weight, 1))))),
               table([
-                { label: 'Stock', get: b => h('a', { href: `/stock/${encodeURIComponent(b.ticker)}` }, h('b', {}, b.ticker), b.asset_type && b.asset_type !== 'ST' ? h('span', { class: 'small muted' }, ` ${b.asset_type}`) : '') },
+                { label: 'Stock', get: b => h('span', {}, sym(b), b.asset_type && b.asset_type !== 'ST' ? h('span', { class: 'small muted' }, ` ${b.asset_type}`) : '') },
                 { label: 'Weight', n: 1, get: b => fmt.pct(b.weight, 1) },
                 { label: 'Bought (range)', n: 1, get: b => range(b.bought_low, b.bought_high) },
                 { label: 'Sold (range)', n: 1, get: b => b.sells ? range(b.sold_low, b.sold_high) : '—' },
@@ -65,14 +67,14 @@
               : h('p', { class: 'muted' }, 'No open positions from the reported trades.'),
             h('p', { class: 'small muted' }, d.note)),
           d.sold.length ? panel(`Sold or reduced (${d.sold.length})`, '', table([
-            { label: 'Stock', get: b => h('a', { href: `/stock/${encodeURIComponent(b.ticker)}` }, h('b', {}, b.ticker)) },
+            { label: 'Stock', get: b => sym(b) },
             { label: 'Sold (range)', n: 1, get: b => range(b.sold_low, b.sold_high) }, { label: 'Bought (range)', n: 1, get: b => b.buys ? range(b.bought_low, b.bought_high) : '—' },
             { label: 'Last', get: b => h('span', {}, h('span', { class: typeCls(b.last_type) }, b.last_type), ' ', h('span', { class: 'small muted' }, fmt.date(b.last))) }], d.sold)) : '');
         const trades = () => {
           let kind = 'all';
           const list = h('div');
           const draw = () => list.replaceChildren(table([
-            { label: 'Stock', get: t => h('a', { href: `/stock/${encodeURIComponent(t.ticker)}` }, h('b', {}, t.ticker)) },
+            { label: 'Stock', get: t => sym(t) },
             { label: 'Activity', get: t => h('span', { class: 'badge ' + typeCls(t.type) }, t.type) },
             { label: 'Traded', get: t => fmt.date(t.traded) }, { label: 'Published', get: t => fmt.date(t.filed) },
             { label: 'Size', n: 1, get: t => t.amount }, { label: '', get: t => h('a', { href: t.url }, 'Report') }],

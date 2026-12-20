@@ -57,7 +57,8 @@ def _summary(p):
     recent = [t for t in tr if (t.get("traded") or t["filed"]) >= since]
     tickers = {}
     for t in tr:
-        tickers[t["ticker"]] = tickers.get(t["ticker"], 0) + 1
+        if t.get("ticker"):
+            tickers[t["ticker"]] = tickers.get(t["ticker"], 0) + 1
     return {"slug": p["slug"], "name": p["name"], "chamber": p["chamber"], "district": p["district"], "role": p["role"],
             "trades": len(tr), "reports": len(p["filings"]), "last_trade": tr[0].get("traded") or tr[0]["filed"] if tr else None,
             "last_filed": p["filings"][0]["filed"] if p["filings"] else None,
@@ -93,7 +94,7 @@ def politician_profile(slug_id):
     from sources import prices
     book = {}
     for t in sorted(p["trades"], key=lambda t: t.get("traded") or t["filed"]):
-        b = book.setdefault(t["ticker"], {"ticker": t["ticker"], "bought_low": 0, "bought_high": 0, "sold_low": 0, "sold_high": 0,
+        b = book.setdefault(t.get("ticker") or t.get("asset") or "?", {"ticker": t.get("ticker") or "", "asset": t.get("asset", ""), "bought_low": 0, "bought_high": 0, "sold_low": 0, "sold_high": 0,
                                           "buys": 0, "sells": 0, "first": t.get("traded"), "last": None, "last_type": "",
                                           "asset_type": t.get("asset_type", "")})
         lo, hi = t.get("low") or 0, t.get("high") or t.get("low") or 0
@@ -121,6 +122,9 @@ def politician_profile(slug_id):
     sold.sort(key=lambda b: b["last"] or "", reverse=True)
     # price move since the first buy, for the top holdings
     for b in holdings[:40]:
+        if not b["ticker"]:
+            b["price"] = b["since_first"] = None
+            continue
         try:
             rows = prices.history(b["ticker"])["rows"]
             p0 = prices.close_on(rows, b["first"]) if b["first"] else None
