@@ -29,16 +29,26 @@ def get(url, n=1500, raw=False):
         print("GET failed", url, exc)
 
 
-from sources import officials
+import subprocess, tempfile, os
 from core.http import fetch
-for u in ["https://www.whitehouse.gov/wp-content/uploads/2026/04/President-Donald-J.-Trump-Periodic-Transaction-Report-4.20.26.pdf"]:
-    data, _ = fetch(u, ttl="forever")
-    pages = officials._pages(data)
-    print("PAGES", len(pages), [len(p) for p in pages])
-    for i in (1, 2):
-        print("---- page", i + 1)
-        print(pages[i][:3500])
-    import shutil
-    officials._resolve = lambda t: t
-    tr = officials.parse_278t(pages)
-    print("TRADES", len(tr), tr[:5], shutil.which("tesseract"))
+u = "https://www.whitehouse.gov/wp-content/uploads/2026/04/President-Donald-J-Trump-Periodic-Transaction-Report-4.20.26.pdf".replace("Donald-J-", "Donald-J.-")
+data, _ = fetch(u, ttl="forever")
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = os.path.join(tmp, "r.pdf")
+    open(pdf, "wb").write(data)
+    print(subprocess.run(["pdfimages", "-list", "-f", "2", "-l", "2", pdf], capture_output=True, text=True).stdout)
+    subprocess.run(["pdfimages", "-png", "-f", "2", "-l", "2", pdf, os.path.join(tmp, "img")])
+    imgs = sorted(f for f in os.listdir(tmp) if f.startswith("img"))
+    print("IMGS", imgs)
+    variants = []
+    for r in ("300", "400"):
+        b = os.path.join(tmp, "p" + r)
+        subprocess.run(["pdftoppm", "-r", r, "-gray", "-png", "-singlefile", "-f", "2", "-l", "2", pdf, b])
+        variants.append((r, b + ".png"))
+    if imgs:
+        variants.append(("native", os.path.join(tmp, imgs[0])))
+    for name, img in variants:
+        for psm in ("4", "6"):
+            out = subprocess.run(["tesseract", img, "stdout", "--psm", psm], capture_output=True, text=True).stdout
+            print("==== VARIANT", name, "psm", psm)
+            print(out[:1400])
