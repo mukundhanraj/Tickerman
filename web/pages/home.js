@@ -1,6 +1,6 @@
 /* Home: search, your watchlist and portfolio at a glance, what changed since your last visit, this week's earnings. */
 (function () {
-  const { h, fmt, api, page, searchBox, rating } = Gains;
+  const { h, fmt, api, page, searchBox, rating } = Tickerman;
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || d); } catch { return JSON.parse(d); } };
   const SEEN = 'gains.seen';
 
@@ -15,7 +15,7 @@
     const done = () => {
       if (--pending > 0) return;
       box.replaceChildren(found.length ? h('ul', { class: 'list' }, found.map(f => h('li', {}, h('div', {}, h('a', { href: f.href }, h('b', {}, f.ticker)), ' ', f.text), h('span', { class: 'small muted' }, f.when || ''))))
-        : h('p', { class: 'muted' }, Object.keys(seen).length ? 'Nothing new since your last visit.' : 'Gains will list new filings, insider trades and score changes here from your next visit.'),
+        : h('p', { class: 'muted' }, Object.keys(seen).length ? 'Nothing new since your last visit.' : 'Tickerman will list new filings, insider trades and score changes here from your next visit.'),
         h('button', { class: 'btn sm', type: 'button', on: { click: e => { localStorage.setItem(SEEN, JSON.stringify(now)); e.target.textContent = 'Marked as seen'; } } }, 'Mark all as seen'));
       if (!Object.keys(seen).length) localStorage.setItem(SEEN, JSON.stringify(now));
     };
@@ -52,7 +52,9 @@
         searchBox(null, { placeholder: 'Ticker or company, e.g. LLY or Eli Lilly' }),
         h('div', { class: 'row small' }, ['LLY', 'NVDA', 'MSFT', 'COST', 'BRK.B'].map(t => h('a', { class: 'chip', href: `/stock/${t}` }, t)))));
       const wlBox = h('div', { class: 'spin' }, 'Loading…'), chBox = h('div', { class: 'spin' }, 'Checking for changes…'), calBox = h('div'), statusBox = h('div');
-      root.append(h('h2', {}, 'Your stocks'), wlBox, h('h2', {}, 'What changed since your last visit'), chBox, h('h2', {}, 'Reporting this week'), calBox, statusBox);
+      const pnl = (title, more, body) => h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, title, more || ''), body);
+      root.append(statusBox, h('h2', {}, 'Your stocks'), wlBox, h('div', { style: 'height:16px' }),
+        h('div', { class: 'panels' }, pnl('What changed since your last visit', '', chBox), pnl('Reporting this week', h('a', { class: 'more', href: '/calendar' }, 'Full calendar ›'), calBox)));
       Promise.all([list.length ? api('prices/quotes', { tickers: list.join(',') }) : Promise.resolve({}), api('screener/table').catch(() => null)]).then(([q, scr]) => {
         const scores = {}; for (const r of (scr && scr.ready ? scr.rows : [])) scores[r.ticker] = r.score;
         wlBox.replaceWith(list.length ? h('div', { class: 'grid' }, list.map(t => { const x = q[t] || {}; return h('a', { class: 'cell tile', href: `/stock/${t}` },
@@ -66,8 +68,7 @@
       api('calendar/earnings').then(d => {
         if (!d.ready) { calBox.append(h('p', { class: 'muted' }, 'Available once the market table is ready.')); return; }
         const all = Object.entries(d.days).flatMap(([day, l]) => l.slice(0, 6).map(c => ({ ...c, day })));
-        calBox.append(all.length ? h('div', { class: 'row' }, all.slice(0, 24).map(c => h('a', { class: 'chip', href: `/stock/${c.ticker}`, title: `${c.name}, ${fmt.date(c.day)}` }, `${c.ticker} · ${new Date(c.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' })}`))) : h('p', { class: 'muted' }, 'No large companies expected.'),
-          h('p', {}, h('a', { href: '/calendar' }, 'Full calendar →')));
+        calBox.append(all.length ? h('div', { class: 'row' }, all.slice(0, 24).map(c => h('a', { class: 'chip', href: `/stock/${c.ticker}`, title: `${c.name}, ${fmt.date(c.day)}` }, `${c.ticker} · ${new Date(c.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' })}`))) : h('p', { class: 'muted' }, 'No large companies expected.'));
       }).catch(() => { });
     },
   });

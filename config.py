@@ -1,4 +1,4 @@
-"""Settings for the Gains dashboard. Everything can be overridden with environment variables."""
+"""Settings for the Tickerman dashboard. Everything can be overridden with environment variables."""
 import os
 from pathlib import Path
 
@@ -18,7 +18,7 @@ PORT = int(os.environ.get("GAINS_PORT", "8000"))
 # The SEC asks every automated client to identify itself with a name and contact email.
 # Set GAINS_CONTACT_EMAIL to your own email before running (see README).
 CONTACT_EMAIL = os.environ.get("GAINS_CONTACT_EMAIL", "")
-USER_AGENT = f"GainsDashboard/2.0 ({CONTACT_EMAIL or 'personal research use'})"
+USER_AGENT = f"Tickerman/2.0 ({CONTACT_EMAIL or 'personal research use'})"
 
 # How long each kind of data is kept before it is fetched again (seconds).
 TTL = {

@@ -1,7 +1,7 @@
 /* Portfolio: holdings kept in this browser, valued at the latest close, with weights, returns and scores.
    Share it as a link (the holdings travel inside the link; nothing is uploaded). */
 (function () {
-  const { h, fmt, api, page, searchBox, table, bars } = Gains;
+  const { h, fmt, api, page, searchBox, table, bars } = Tickerman;
   const KEY = 'gains.portfolio';
   const get = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
   const set = l => { try { localStorage.setItem(KEY, JSON.stringify(l)); } catch { } };
@@ -15,7 +15,7 @@
       root.append(h('h1', {}, 'Portfolio'), h('p', { class: 'lede' }, 'Your holdings, valued at the latest close. Saved in this browser only.'));
       const shared = location.hash.startsWith('#share=') ? (() => { try { return dec(location.hash.slice(7)); } catch { return null; } })() : null;
       if (shared) root.append(h('div', { class: 'note' }, `This link holds a shared portfolio of ${shared.length} positions. `,
-        h('button', { class: 'btn sm', type: 'button', on: { click: () => { set(shared); history.replaceState(null, '', '/portfolio'); Gains.go('/portfolio', true); } } }, 'Replace mine with it')));
+        h('button', { class: 'btn sm', type: 'button', on: { click: () => { set(shared); history.replaceState(null, '', '/portfolio'); Tickerman.go('/portfolio', true); } } }, 'Replace mine with it')));
       const form = h('div', { class: 'card' });
       const tIn = h('input', { type: 'text', placeholder: 'Ticker', value: (qs.get('add') || '').toUpperCase(), 'aria-label': 'Ticker', size: 8 });
       const sIn = h('input', { type: 'number', step: 'any', placeholder: 'Shares', 'aria-label': 'Shares' });
@@ -25,7 +25,7 @@
         h('button', { class: 'btn red', type: 'button', on: { click: () => {
           const t = tIn.value.trim().toUpperCase(); if (!t || !(+sIn.value > 0)) { tIn.focus(); return; }
           const l = get(); l.push({ ticker: t, shares: +sIn.value, cost: +cIn.value || null, date: dIn.value || null }); set(l);
-          history.replaceState(null, '', '/portfolio'); Gains.go('/portfolio', true);
+          history.replaceState(null, '', '/portfolio'); Tickerman.go('/portfolio', true);
         } } }, 'Add')));
       root.append(form);
       const list = get();
@@ -62,7 +62,7 @@
             { label: 'Cost', n: 1, get: r => r.cost ? '$' + fmt.num(r.cost, 2) : '—' },
             { label: 'Gain', n: 1, get: r => r.gainp == null ? '—' : h('span', { class: r.gainp >= 0 ? 'good' : 'bad' }, `${fmt.signed(r.gainp, 1, '%')} (${fmt.usd(r.gain)})`) },
             { label: 'Score', n: 1, get: r => fmt.num(r.score, 1) },
-            { label: '', get: r => h('button', { class: 'btn sm', type: 'button', on: { click: () => { const l = get(); l.splice(r.i, 1); set(l); Gains.go('/portfolio', true); } } }, 'Remove') }], rows),
+            { label: '', get: r => h('button', { class: 'btn sm', type: 'button', on: { click: () => { const l = get(); l.splice(r.i, 1); set(l); Tickerman.go('/portfolio', true); } } }, 'Remove') }], rows),
           h('h2', {}, 'Allocation'), bars(rows.filter(r => r.value).sort((a, b) => b.value - a.value).map(r => ({ label: r.ticker, value: r.value / total * 100 })), { max: 100 }),
           h('div', { class: 'row', style: 'margin-top:16px' }, copy, h('span', { class: 'small muted' }, 'The link contains your holdings; anyone with it can see them.'))));
       }).catch(e => box.replaceWith(h('div', { class: 'err' }, e.message)));

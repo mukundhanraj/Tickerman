@@ -3,25 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gains</title>
-<meta name="claude:search" content="Gains, a personal stock research website. Each stock has a page with its price, valuation multiples, 5-year valuation bands, a six-part score compared with industry peers, full quarterly and annual financial statements, insider, fund, famous-investor and Congress trades, short interest, 8-K events and a DCF calculator. There is also a screener, a compare tool, an earnings calendar, a portfolio tracker, and country, macro and government-spending research.">
+<title>Tickerman</title>
+<meta name="claude:search" content="Tickerman, a personal stock research website. Each stock has a page with its price, valuation multiples, 5-year valuation bands, a six-part score compared with industry peers, full quarterly and annual financial statements, insider, fund, famous-investor and Congress trades, short interest, 8-K events and a DCF calculator. There is also a screener, a compare tool, an earnings calendar, a portfolio tracker, and country, macro and government-spending research.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
+<script>try{var t=localStorage.getItem("gains.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
-<header class="top">
-  <div class="wrap top-in">
-    <a class="brand" href="/">Gains</a>
-    <div id="searchbox" class="searchbox"></div>
-    <nav id="nav" aria-label="Pages"></nav>
-    <div id="status" class="status" aria-live="polite"></div>
+<div class="shell">
+  <aside class="side" id="side" aria-label="Site menu">
+    <a class="brand" href="/"><span class="logo" aria-hidden="true">T</span>Tickerman</a>
+    <div id="sidenav"></div>
+    <div class="side-foot">
+      <button type="button" class="btn sm" id="theme-btn">Light theme</button>
+      <div class="small muted" id="side-ver"></div>
+    </div>
+  </aside>
+  <div class="maincol">
+    <header class="top">
+      <div class="top-in">
+        <button type="button" class="menu-btn" id="menu-btn" aria-label="Open menu" aria-controls="side" aria-expanded="false">☰</button>
+        <nav id="nav" aria-label="Pages"></nav>
+        <div id="searchbox" class="searchbox"></div>
+        <div id="status" class="status" aria-live="polite"></div>
+      </div>
+    </header>
+    <main id="main" class="wrap"><p class="muted">Loading…</p></main>
+    <footer class="wrap foot">
+      <p>Tickerman · free public data: SEC EDGAR, FINRA, House Clerk, Yahoo Finance and Stooq prices, FRED, World Bank, IMF, Federal Register, USAspending, Grants.gov, NPCI, RBI. Not investment advice.</p>
+    </footer>
   </div>
-</header>
-<main id="main" class="wrap"><p class="muted">Loading…</p></main>
-<footer class="wrap foot">
-  <p>Free public data: SEC EDGAR, FINRA, House Clerk, Yahoo Finance and Stooq prices, FRED, World Bank, IMF, Federal Register, USAspending, Grants.gov, NPCI, RBI. Not investment advice.</p>
-</footer>
+</div>
 <div id="tip" class="tip" hidden></div>
 <script src="/core.js"></script>
 <script src="/charts.js"></script>
@@ -40,6 +53,6 @@
 <script src="/sections/50-money.js"></script>
 <script src="/sections/80-starred.js"></script>
 <script src="/sections/90-sources.js"></script>
-<script>Gains.start();</script>
+<script>Tickerman.start();</script>
 </body>
 </html>

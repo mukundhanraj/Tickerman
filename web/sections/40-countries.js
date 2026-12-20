@@ -1,7 +1,7 @@
 /* Countries: economic health (headline, IMF outlook with forecasts, FRED for the US, World Bank history),
    government decisions, and where consumers spend (US retail categories, India UPI merchant categories). */
 (function () {
-  const { h, fmt, api, load, starBtn, lineChart, bars, table, tabs } = Gains;
+  const { h, fmt, api, load, starBtn, lineChart, bars, table, tabs } = Tickerman;
   const ISO = { USA: 'United States', IND: 'India' };
 
   const val = (v, unit) => v == null ? '—' : unit === '$' ? fmt.usd(v) : unit === '%' ? fmt.pct(v) : unit === 'k' ? `${fmt.num(v, 0)}k` : fmt.num(v, 2);
@@ -124,7 +124,7 @@
     part('Free official data sources', sources);
   }
 
-  Gains.section({
+  Tickerman.section({
     id: 'countries', title: 'Countries', order: 40, refreshMinutes: 60,
     render(root) {
       const view = h('div');

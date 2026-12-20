@@ -1,7 +1,7 @@
 /* Extra charts for the stock pages: bars, price with ranges, score history, valuation band, rating dots,
-   multi-line compare. All plain SVG, redrawn on resize. Adds to window.Gains. */
+   multi-line compare. All plain SVG, redrawn on resize. Adds to window.Tickerman. */
 (function () {
-  const { h, fmt } = Gains;
+  const { h, fmt } = Tickerman;
   const NS = 'http://www.w3.org/2000/svg';
   const tipEl = () => document.getElementById('tip');
   const showTip = (ev, text) => { const t = tipEl(); t.hidden = false; t.textContent = text; t.style.left = Math.min(ev.clientX + 12, innerWidth - 270) + 'px'; t.style.top = (ev.clientY + 14) + 'px'; };
@@ -33,7 +33,7 @@
       pts.forEach((p, i) => {
         const x = padL + i * bw + bw * 0.12, w = Math.max(1, bw * 0.76);
         const y0 = Y(Math.max(0, p.y)), y1 = Y(Math.min(0, p.y));
-        const r = el('rect', { x, y: y0, width: w, height: Math.max(1, y1 - y0), fill: p.f ? 'transparent' : (p.y < 0 ? 'var(--red)' : (opts.color || 'var(--ink)')), stroke: p.f ? 'var(--ink)' : 'none', 'stroke-dasharray': p.f ? '3 2' : '' });
+        const r = el('rect', { x, y: y0, width: w, height: Math.max(1, y1 - y0), fill: p.f ? 'transparent' : (p.y < 0 ? 'var(--bad)' : (opts.color || 'var(--accent)')), stroke: p.f ? 'var(--accent)' : 'none', 'stroke-dasharray': p.f ? '3 2' : '' });
         r.addEventListener('pointermove', ev => showTip(ev, `${p.x}${p.f ? ' (projected)' : ''}: ${(opts.format || fmt.usd)(p.y)}`));
         r.addEventListener('pointerleave', hideTip);
       });
@@ -92,17 +92,20 @@
     });
   }
 
-  // 5-year band: where the current value sits between min and max, with quartile ticks
+  // 5-year band: the stock's own range of a multiple, percentile ticks, and where today sits
   function bandBar(b) {
     const span = b.p100 - b.p0 || 1, pos = v => Math.max(0, Math.min(100, (v - b.p0) / span * 100));
     const cls = b.tag === 'Undervalued' ? 'good' : b.tag === 'Overvalued' ? 'bad' : 'watch';
+    const tag = b.tag === 'Fair' || b.tag === 'Fairly valued' ? 'Fairly valued' : b.tag;
+    const n = v => v == null ? '—' : fmt.num(v, Math.abs(v) >= 100 ? 0 : 1);
+    const now = pos(b.current);
     return h('div', { class: 'band' },
-      h('div', { class: 'band-top' }, h('b', {}, b.label), h('span', { class: 'band-cur' }, fmt.num(b.current, 1) + '×'), h('span', { class: `pill ${cls}` }, b.tag)),
-      h('div', { class: 'band-bar' },
-        h('i', { class: 'q', style: `left:${pos(b.p25)}%;width:${pos(b.p75) - pos(b.p25)}%` }),
-        h('i', { class: 'med', style: `left:${pos(b.p50)}%` }),
-        h('i', { class: `now ${cls}`, style: `left:${pos(b.current)}%`, title: `Now ${fmt.num(b.current, 1)}×` })),
-      h('div', { class: 'band-lbl small muted' }, h('span', {}, `low ${fmt.num(b.p0, 1)}`), h('span', {}, `median ${fmt.num(b.p50, 1)}`), h('span', {}, `high ${fmt.num(b.p100, 1)}`)));
+      h('div', { class: 'band-top' }, h('b', {}, b.label), h('span', { class: `badge ${cls}` }, tag)),
+      h('div', { class: `band-bar ${cls}` },
+        h('i', { class: `fill ${cls}`, style: `width:${now}%` }),
+        [25, 50, 75].map(q => h('i', { class: 'tick' + (q === 50 ? ' med' : ''), style: `left:${pos(b['p' + q])}%` })),
+        h('i', { class: `now ${cls}`, style: `left:${now}%`, title: `Now ${n(b.current)}×` }, h('span', {}, `${n(b.current)}×`))),
+      h('div', { class: 'band-q' }, [0, 25, 50, 75, 100].map(q => h('span', {}, h('b', {}, n(b['p' + q])), `${q}th`))));
   }
 
   // 0-5 rating as five segments
@@ -111,13 +114,15 @@
     return h('span', { class: `rate ${cls}`, title: v == null ? 'Not rated' : `${v} of 5` }, [0, 1, 2, 3, 4].map(i => h('i', { class: v != null && v >= i + 0.5 ? 'on' : '' })));
   }
 
-  // verdict bar: buys vs sells
-  function verdictBar(v) {
-    const total = (v.buys || 0) + (v.sells || 0) || 1;
-    return h('div', { class: 'verdict' }, h('div', { class: `v-l ${v.tone}` }, v.label),
-      h('div', { class: 'v-bar' }, h('i', { class: 'b', style: `width:${(v.buys || 0) / total * 100}%` }), h('i', { class: 's', style: `width:${(v.sells || 0) / total * 100}%` })),
-      h('div', { class: 'small muted' }, `${v.buys || 0} buys · ${v.sells || 0} sells`));
+  // verdict: badge, buys-vs-sells bar, optional money totals at each end
+  function verdictBar(v, opts = {}) {
+    const buys = v.buys || 0, sells = v.sells || 0, total = buys + sells;
+    const tone = v.tone === 'good' ? 'good' : v.tone === 'bad' ? 'bad' : '';
+    return h('div', { class: 'verdict' },
+      h('div', { class: 'vtop' }, h('span', { class: `badge ${tone}` }, v.label), h('span', { class: 'small muted' }, `${buys} buys · ${sells} sells${opts.period ? ` (${opts.period})` : ''}`)),
+      total ? h('div', { class: 'v-bar' }, h('i', { class: 'b', style: `width:${buys / total * 100}%` }), h('i', { class: 's', style: `width:${sells / total * 100}%` })) : h('div', { class: 'v-bar' }),
+      opts.left != null || opts.right != null ? h('div', { class: 'v-ends' }, h('span', { class: 'good' }, opts.left ?? ''), h('span', { class: 'bad' }, opts.right ?? '')) : '');
   }
 
-  Object.assign(Gains, { barChart, multiLine, scoreHistory, scoreColor, bandBar, rating, verdictBar });
+  Object.assign(Tickerman, { barChart, multiLine, scoreHistory, scoreColor, bandBar, rating, verdictBar });
 })();

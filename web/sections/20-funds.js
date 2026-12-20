@@ -1,6 +1,6 @@
 /* Funds & insiders: 13F portfolios of big institutions (with quarter-by-quarter history) and Form 4 insider buying. */
 (function () {
-  const { h, fmt, api, load, starBtn, lineChart, bars, table, tabs } = Gains;
+  const { h, fmt, api, load, starBtn, lineChart, bars, table, tabs } = Tickerman;
 
   function changeList(title, rows, f) {
     return h('div', {}, h('h3', {}, title), rows.length ? h('ul', { class: 'list' }, rows.slice(0, 10).map(r => h('li', {}, h('span', {}, r.name), h('span', { class: 'small' }, f(r))))) : h('p', { class: 'muted small' }, 'None'));
@@ -61,7 +61,7 @@
       ], d.trades.sort((a, b) => b.bought - a.bought)) : h('p', { class: 'muted' }, 'No open-market buys among the newest Form 4 filings. Check back later.')));
   }
 
-  Gains.section({
+  Tickerman.section({
     id: 'funds', title: 'Funds & insiders', order: 20, refreshMinutes: 15,
     render(root) {
       const view = h('div');

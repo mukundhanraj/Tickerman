@@ -1,6 +1,6 @@
 /* Screener: every listed US company in the market table, filtered and sorted in the browser (no 50-row cap). */
 (function () {
-  const { h, fmt, api, page, rating } = Gains;
+  const { h, fmt, api, page, rating } = Tickerman;
   const KEY = 'gains.screener';
   const F = {  // field: [label, kind]   kind: % percent, x multiple, $ money, s score, t text
     ticker: ['Ticker', 't'], name: ['Company', 't'], industry: ['Industry', 't'], price: ['Price', 'p'], market_cap: ['Market cap', '$'],

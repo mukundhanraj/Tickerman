@@ -1,4 +1,4 @@
-"""Gains: a personal investing research dashboard.
+"""Tickerman: a personal investing research dashboard.
 
 Run:  python3 app.py        then open http://127.0.0.1:8000
 
@@ -28,7 +28,7 @@ def handle(method, path, query_string, auth_header=""):
     """One request in, (status, content_type, body_bytes, extra_headers) out.
     Shared by the local server below and by wsgi.py (the hosted website)."""
     if config.PASSWORD and not _authorised(auth_header):
-        return 401, "text/plain; charset=utf-8", b"Password needed", [("WWW-Authenticate", 'Basic realm="Gains"')]
+        return 401, "text/plain; charset=utf-8", b"Password needed", [("WWW-Authenticate", 'Basic realm="Tickerman"')]
     if path.startswith("/api/"):
         status, obj = api(path[len("/api/"):].strip("/"), query_string)
         return status, "application/json; charset=utf-8", json.dumps(obj, default=str).encode(), [("Cache-Control", "no-store")]
@@ -87,7 +87,7 @@ def static(path):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Gains/2.0"
+    server_version = "Tickerman/2.0"
 
     def log_message(self, fmt, *args):
         if "--quiet" not in sys.argv:
@@ -110,7 +110,7 @@ def main():
         print("Tip: set GAINS_CONTACT_EMAIL to your email. The SEC asks automated tools to identify themselves.")
     server = ThreadingHTTPServer((config.HOST, config.PORT), Handler)
     url = f"http://{config.HOST}:{config.PORT}"
-    print(f"Gains {config.VERSION} running at {url}  ({len(ROUTES)} data routes). Ctrl+C to stop.")
+    print(f"Tickerman {config.VERSION} running at {url}  ({len(ROUTES)} data routes). Ctrl+C to stop.")
     if "--no-browser" not in sys.argv:
         try:
             webbrowser.open(url)

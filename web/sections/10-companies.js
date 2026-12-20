@@ -1,6 +1,6 @@
 /* Companies: new SEC filings, IPO pipeline, company look-up with health score, AI summaries, watchlist. */
 (function () {
-  const { h, fmt, api, load, starBtn, lineChart, bars, table, tabs } = Gains;
+  const { h, fmt, api, load, starBtn, lineChart, bars, table, tabs } = Tickerman;
   const WL = 'gains.watchlist';
   const watchlist = () => { try { return JSON.parse(localStorage.getItem(WL) || '["AAPL","MSFT","NVDA"]'); } catch { return []; } };
   const setWatchlist = l => { try { localStorage.setItem(WL, JSON.stringify(l)); } catch { } };
@@ -101,7 +101,7 @@
     });
   }
 
-  Gains.section({
+  Tickerman.section({
     id: 'companies', title: 'New filings', order: 10, refreshMinutes: 15,
     render(root) {
       const prof = h('div');

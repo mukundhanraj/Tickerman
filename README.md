@@ -1,6 +1,6 @@
-# Gains: your stock research website
+# Tickerman: your stock research website
 
-Version 2.0 turns Gains into a website, laid out like StockNest. Every stock has its own address, such as `/stock/LLY`, with these tabs:
+Tickerman (formerly Gains) is a personal stock research website. Version 2.1 adds the new look: a dark theme with a left sidebar, a top bar with search, and card panels (a light theme is one click away in the sidebar). Every stock has its own address, such as `/stock/LLY`, with these tabs:
 
 - **Overview**: price chart (1 day to all time), the Multiples & Size panel (market cap, P/E, 5-year median P/E, EV/EBITDA, P/OCF, P/FCF, P/B, P/S, PEG, growth, margins, dividend, 52-week range, next earnings), 5-year valuation bands (undervalued, fair or overvalued against the stock's own history), the score card, smart-money verdicts, trailing-twelve-month bar charts and recent events.
 - **Score**: six categories (profitability, growth, management, financial health, dividends, valuation) from about 50 metrics, each rated 0-5 against industry peers, plus a score history chart back to 2017.
@@ -8,7 +8,7 @@ Version 2.0 turns Gains into a website, laid out like StockNest. Every stock has
 - **Holdings**: insider trades, about 40 famous investors (13F), Congress trades (House reports), and 13D/13G stakes both ways.
 - **Shorts**: short interest (FINRA) and fails-to-deliver (SEC).
 - **Events**: 8-Ks tagged and explained in plain English, with the opening paragraphs.
-- **DCF**: StockNest-style fair value with an exit multiple and your target return. The settings stay in the link.
+- **DCF**: fair value with an exit multiple and your target return. The settings stay in the link.
 
 There's also a **Screener** (every listed US company, any filters, no 50-row cap), **Compare** (up to 5 stocks on any line item or ratio), an **Earnings calendar** (estimated from each company's own rhythm), **Smart money**, a **Portfolio** tracker, and a home page that lists **what changed since your last visit**. The earlier sections (new filings, funds, ETFs, countries, where money is moving, starred) are under **More**.
 
@@ -21,18 +21,18 @@ There's also a **Screener** (every listed US company, any filters, no 50-row cap
    Then redeploy (Deployments → ⋯ → Redeploy).
 3. In GitHub, open the repository's **Settings → Secrets and variables → Actions** and add the secret `GAINS_CONTACT_EMAIL` with your email. Then open **Actions → Nightly data → Run workflow** once. This builds the screener, peer scores, calendar and famous-investor data (about 15-30 minutes) and repeats every night. Vercel republishes the site by itself after each run.
 
-Optional: if the free price sources stop answering from Vercel, add a free `TIINGO_KEY` (tiingo.com) as an environment variable and Gains uses it instead.
+Optional: if the free price sources stop answering from Vercel, add a free `TIINGO_KEY` (tiingo.com) as an environment variable and Tickerman uses it instead.
 
 ## Or run it on your PC
 
-Double-click **Start Gains.bat**, exactly as before. It opens the same website at http://127.0.0.1:8000. On a PC the screener and famous-investor data build in the background the first time (5-15 minutes).
+Double-click **Start Tickerman.bat**, exactly as before. It opens the same website at http://127.0.0.1:8000. On a PC the screener and famous-investor data build in the background the first time (5-15 minutes).
 
 ## PC setup details (Windows)
 
-1. Unzip the folder somewhere permanent, e.g. `Documents\Gains`.
-2. Double-click **Start Gains.bat** once (it creates `settings.bat`), close it, then open `settings.bat` in Notepad, put your email after `set GAINS_CONTACT_EMAIL=`, save. (The SEC asks tools to identify themselves; it is only sent to sec.gov.)
-3. Double-click **Start Gains.bat**. The first time, if Python is missing, it installs it (free) and asks you to run it again. Your browser opens at http://127.0.0.1:8000.
-4. Optional: **Make desktop shortcut.bat** puts a Gains icon on your desktop.
+1. Unzip the folder somewhere permanent, e.g. `Documents\Tickerman`.
+2. Double-click **Start Tickerman.bat** once (it creates `settings.bat`), close it, then open `settings.bat` in Notepad, put your email after `set GAINS_CONTACT_EMAIL=`, save. (The SEC asks tools to identify themselves; it is only sent to sec.gov.)
+3. Double-click **Start Tickerman.bat**. The first time, if Python is missing, it installs it (free) and asks you to run it again. Your browser opens at http://127.0.0.1:8000.
+4. Optional: **Make desktop shortcut.bat** puts a Tickerman icon on your desktop.
 5. Optional: **Turn on AI summaries.bat**, then add a Claude API key in `settings.bat` (from console.anthropic.com, billed per use; a summary of a long 10-K costs roughly tens of cents).
 
 Keep the black window open while you use it. Mac/Linux: `python3 app.py`.
@@ -48,7 +48,7 @@ The app re-checks sources while it is open (filings every 15 minutes, economies 
 ## Adding things
 
 - **A data source**: copy `sources/_template.py`, write a function, decorate it with `@route("name/thing")`. It is served at `/api/name/thing`.
-- **A page**: copy a file in `web/pages/` (`Gains.page({path, title, render})`) or `web/sections/`, then add one `<script>` line in `web/index.html`.
+- **A page**: copy a file in `web/pages/` (`Tickerman.page({path, title, render})`) or `web/sections/`, then add one `<script>` line in `web/index.html`.
 - **Funds, ETFs, technologies, news feeds**: edit `data/funds.json`, `data/etfs.json`, `data/technologies.json`, `data/feeds.json`.
 - **Headline numbers** (hand-checked): `data/headlines.json`.
 - **India UPI months**: add `data/upi_mcc/YYYY-MM.csv` (see the README in that folder).

@@ -1,6 +1,6 @@
 /* ETFs: holdings and % of fund for major ETFs (SEC N-PORT), country split, and change since the previous report. */
 (function () {
-  const { h, fmt, load, starBtn, bars, table } = Gains;
+  const { h, fmt, load, starBtn, bars, table } = Tickerman;
 
   function etfView(box, ticker) {
     box.replaceChildren();
@@ -29,7 +29,7 @@
     });
   }
 
-  Gains.section({
+  Tickerman.section({
     id: 'etfs', title: 'ETFs', order: 30,
     render(root) {
       const view = h('div');

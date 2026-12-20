@@ -36,7 +36,7 @@ const { chromium } = require('playwright');
   await page.click("button:text-is('Ratios')"); await page.waitForTimeout(600); await shot('stock-ratios');
   await page.goto(B + '/stock/AAPL/dcf'); await page.waitForTimeout(2500);
   const dcf = await page.innerText('main');
-  if (!dcf.includes('Fair value today') || !/\$\d/.test(await page.innerText('.dcf .grid'))) errors.push('DCF shows no result');
+  if (!/fair value today/i.test(dcf) || !/\$\d/.test(await page.innerText('.dcf .grid'))) errors.push('DCF shows no result');
   if (!page.url().includes('?m=')) errors.push('DCF settings not in the address');
   await visit('/screener', 'screener', 3000, async () => { await page.click('text=Cash machines'); await page.waitForTimeout(400); await page.click("text=Quality at a fair price"); await page.waitForTimeout(400); });
   await visit('/compare?t=AAPL,MSFT', 'compare', 3500);

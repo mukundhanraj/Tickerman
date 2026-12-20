@@ -1,8 +1,8 @@
 /* Starred: everything marked with ★ anywhere in the app, with a note for each. Saved in this browser. */
 (function () {
-  const { h, fmt, stars, saveStars } = Gains;
+  const { h, fmt, stars, saveStars } = Tickerman;
 
-  Gains.section({
+  Tickerman.section({
     id: 'starred', title: '★ Starred', order: 80,
     render(root) {
       const box = h('div');

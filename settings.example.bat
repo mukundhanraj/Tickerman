@@ -1,5 +1,5 @@
 @echo off
-rem Your settings for Gains. Edit with Notepad, save, then restart Gains.
+rem Your settings for Tickerman. Edit with Notepad, save, then restart Tickerman.
 
 rem 1. The SEC asks tools that read EDGAR to include a contact email. Put yours after the = sign.
 set GAINS_CONTACT_EMAIL=

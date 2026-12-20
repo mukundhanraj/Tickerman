@@ -1,6 +1,6 @@
 /* Data & setup: every free source the app uses, how fresh each is, and how to extend the app. */
 (function () {
-  const { h, load, table, api } = Gains;
+  const { h, load, table, api } = Tickerman;
   const SOURCES = [
     ['SEC EDGAR filings (10-K, 10-Q, 8-K, S-1, 424B4)', 'Minutes after filing', 'Companies', 'https://www.sec.gov/edgar/search/'],
     ['SEC XBRL company facts', 'Each 10-K / 10-Q', 'Health score and 15-year history', 'https://www.sec.gov/search-filings/edgar-application-programming-interfaces'],
@@ -18,11 +18,11 @@
     ['Grants.gov', 'Daily', 'Where money is moving (upcoming money)', 'https://www.grants.gov/'],
   ];
 
-  Gains.section({
+  Tickerman.section({
     id: 'data', title: 'Data & setup', order: 90,
     render(root) {
       const ai = h('div');
-      if (Gains.live) api('ai/status', {}).then(s => ai.append(h('p', { class: s.available ? 'good' : 'watch' }, s.available ? `AI summaries are on (model ${s.model}).` : `AI summaries are off. ${s.how}`))).catch(() => {});
+      if (Tickerman.live) api('ai/status', {}).then(s => ai.append(h('p', { class: s.available ? 'good' : 'watch' }, s.available ? `AI summaries are on (model ${s.model}).` : `AI summaries are off. ${s.how}`))).catch(() => {});
       root.append(h('h1', {}, 'Data & setup'),
         h('p', { class: 'lede' }, 'Every number comes from a free public source. "Live" means the app re-checks while it is open; how new the data can be depends on when each source publishes.'),
         ai,

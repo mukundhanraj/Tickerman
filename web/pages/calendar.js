@@ -1,6 +1,6 @@
 /* Earnings calendar: Monday-Friday grid of estimated report dates. */
 (function () {
-  const { h, fmt, api, page } = Gains;
+  const { h, fmt, api, page } = Tickerman;
   const mine = () => { try { return new Set([...JSON.parse(localStorage.getItem('gains.watchlist') || '[]'), ...JSON.parse(localStorage.getItem('gains.portfolio') || '[]').map(p => p.ticker)]); } catch { return new Set(); } };
   const monday = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
   const shift = (iso, days) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };

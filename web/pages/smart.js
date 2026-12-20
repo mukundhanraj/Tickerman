@@ -1,6 +1,6 @@
 /* Smart money: Congress trades, famous investors, insider buying across the market. */
 (function () {
-  const { h, fmt, api, load, page, table } = Gains;
+  const { h, fmt, api, load, page, table } = Tickerman;
   const TABS = [['congress', 'Congress & President'], ['investors', 'Famous investors'], ['insiders', 'Insider buying']];
 
   function congress(root) {
@@ -18,7 +18,7 @@
         unread.length ? h('details', {}, h('summary', {}, `${unread.length} reports could not be read automatically (scanned or unusual layout)`),
           h('ul', { class: 'list' }, unread.map(f => h('li', {}, h('a', { href: f.url }, `${f.member} (${f.district}), filed ${fmt.date(f.filed)}`))))) : null,
         h('h2', {}, 'Senate and the President'),
-        h('ul', {}, h('li', {}, h('a', { href: d.senate }, 'Senate trade reports (eFD search)'), ': the Senate site makes you accept its terms first, so Gains links to it instead of copying it.'),
+        h('ul', {}, h('li', {}, h('a', { href: d.senate }, 'Senate trade reports (eFD search)'), ': the Senate site makes you accept its terms first, so Tickerman links to it instead of copying it.'),
           h('li', {}, h('a', { href: d.president }, 'President and senior officials (OGE Form 278-T)'), ': published as PDFs by the Office of Government Ethics. Search for "Trump" and open the periodic transaction reports.')));
     });
   }

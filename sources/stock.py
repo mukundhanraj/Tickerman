@@ -1,4 +1,4 @@
-"""One stock, StockNest-style: price, the Multiples & Size panel, 5-year valuation bands, the 6-part score
+"""One stock: price, the Multiples & Size panel, 5-year valuation bands, the 6-part score
 compared with industry peers (and its history), and the 8-K event list in plain English."""
 import html
 import re

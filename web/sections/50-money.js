@@ -1,6 +1,6 @@
 /* Where the money is moving: 20 government-funded technologies, with live US award trends and upcoming grants. */
 (function () {
-  const { h, fmt, load, starBtn, lineChart, table, tabs } = Gains;
+  const { h, fmt, load, starBtn, lineChart, table, tabs } = Tickerman;
 
   function liveMoney(box, t) {
     const trend = h('div'), awards = h('div'), grants = h('div');
@@ -40,7 +40,7 @@
       btn, live);
   }
 
-  Gains.section({
+  Tickerman.section({
     id: 'money', title: 'Where money is moving', order: 50,
     render(root) {
       const list = h('div');

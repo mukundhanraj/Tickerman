@@ -1,5 +1,5 @@
-/* Gains core: section registry, routing, data access, stars, and small UI helpers.
-   A section file calls Gains.section({id, title, order, refreshMinutes, render(root, ctx)}). */
+/* Tickerman core: section registry, routing, data access, stars, and small UI helpers.
+   A section file calls Tickerman.section({id, title, order, refreshMinutes, render(root, ctx)}). */
 (function () {
   const sections = [];
   const state = { live: null, current: null, timer: null, snapshot: null };
@@ -74,7 +74,7 @@
     return box;
   }
   function offline() {
-    return h('div', { class: 'empty' }, 'This part reads live data, which this preview copy cannot reach. Open your Gains website to see it.');
+    return h('div', { class: 'empty' }, 'This part reads live data, which this preview copy cannot reach. Open your Tickerman website to see it.');
   }
 
   // ---------- stars ----------
@@ -130,12 +130,19 @@
       const path = arr => arr.map(([i, p], n) => `${n ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
       const idx = pts.map((p, i) => [i, p]);
       const solid = split > 0 ? idx.slice(0, split + 1) : idx;
+      if (opts.area && split < 0) {
+        const gid = 'g' + Math.random().toString(36).slice(2, 8);
+        const defs = el('defs', {}); const g = document.createElementNS(NS, 'linearGradient'); g.setAttribute('id', gid); g.setAttribute('x1', 0); g.setAttribute('x2', 0); g.setAttribute('y1', 0); g.setAttribute('y2', 1);
+        for (const [o, op] of [[0, 0.32], [1, 0]]) { const st = document.createElementNS(NS, 'stop'); st.setAttribute('offset', o); st.setAttribute('stop-color', opts.color || 'var(--accent)'); st.setAttribute('stop-opacity', op); g.append(st); }
+        defs.append(g);
+        el('path', { d: path(solid) + `L${X(pts.length - 1).toFixed(1)},${H - padB}L${X(0).toFixed(1)},${H - padB}Z`, fill: `url(#${gid})`, stroke: 'none' });
+      }
       el('path', { d: path(solid), fill: 'none', stroke: opts.color || 'var(--ink)', 'stroke-width': 2 });
       if (split > 0) el('path', { d: path(idx.slice(split)), fill: 'none', stroke: 'var(--red)', 'stroke-width': 2, 'stroke-dasharray': '5 4' });
       const lp = pts[pts.length - 1];
       el('circle', { cx: X(pts.length - 1), cy: Y(lp.y), r: 3.5, fill: split > 0 ? 'var(--red)' : (opts.color || 'var(--ink)') });
       const hit = el('rect', { x: padL, y: 0, width: Math.max(0, W - padL - padR), height: H, fill: 'transparent' });
-      const cursor = el('line', { x1: 0, x2: 0, y1: padT, y2: H - padB, stroke: 'var(--red)', opacity: 0 });
+      const cursor = el('line', { x1: 0, x2: 0, y1: padT, y2: H - padB, stroke: 'var(--mute)', 'stroke-dasharray': '3 3', opacity: 0 });
       hit.addEventListener('pointermove', ev => {
         const r = svg.getBoundingClientRect(); const i = Math.max(0, Math.min(pts.length - 1, Math.round((ev.clientX - r.left - padL) / (W - padL - padR) * (pts.length - 1))));
         cursor.setAttribute('x1', X(i)); cursor.setAttribute('x2', X(i)); cursor.setAttribute('opacity', 1);
@@ -205,12 +212,18 @@
     const { pg, params } = resolveRoute();
     state.current = pg;
     const navId = pg.nav || (pg.path || '').split('/')[1] || 'home';
+    const path = location.pathname.replace(/\/+$/, '') || '/';
+    if (navId === 'stock' && params.ticker) { const t = params.ticker.toUpperCase(); if (t !== lastTicker()) { try { localStorage.setItem('gains.lastTicker', t); } catch { } } }
+    buildNav();
     for (const a of document.querySelectorAll('#nav a')) a.toggleAttribute('aria-current', false), a.dataset.id === navId && a.setAttribute('aria-current', 'page');
-    document.title = (typeof pg.title === 'function' ? pg.title(params) : pg.title) ? `${typeof pg.title === 'function' ? pg.title(params) : pg.title} · Gains` : 'Gains';
+    const full = navId === 'stock' ? path + (params.tab ? '' : '/overview') : path;
+    for (const a of document.querySelectorAll('#sidenav a')) { const on = navId === 'stock' ? a.dataset.path === full : a.dataset.id === navId; a.toggleAttribute('aria-current', false); if (on) a.setAttribute('aria-current', 'page'); }
+    document.body.classList.remove('side-open'); const mb = document.getElementById('menu-btn'); if (mb) mb.setAttribute('aria-expanded', 'false');
+    document.title = (typeof pg.title === 'function' ? pg.title(params) : pg.title) ? `${typeof pg.title === 'function' ? pg.title(params) : pg.title} · Tickerman` : 'Tickerman';
     const main = document.getElementById('main');
     main.replaceChildren();
-    if (state.live && state.contactSet === false) main.append(h('p', { class: 'note' }, h('b', {}, 'One setting missing. '), state.hosted ? 'Add GAINS_CONTACT_EMAIL in your Vercel project settings (Environment Variables), then redeploy. The SEC blocks tools that do not give a contact email.' : 'The SEC blocks tools that do not give a contact email, so company, fund and insider data may fail. Open settings.bat in Notepad, put your email after "set GAINS_CONTACT_EMAIL=", save, then close and restart Gains.'));
-    if (!state.live) main.append(h('p', { class: 'note' }, h('b', {}, 'Preview. '), 'This copy shows the hand-checked research only. The Gains website fills every page with live data from the SEC and other free sources.'));
+    if (state.live && state.contactSet === false) main.append(h('p', { class: 'note' }, h('b', {}, 'One setting missing. '), state.hosted ? 'Add GAINS_CONTACT_EMAIL in your Vercel project settings (Environment Variables), then redeploy. The SEC blocks tools that do not give a contact email.' : 'The SEC blocks tools that do not give a contact email, so company, fund and insider data may fail. Open settings.bat in Notepad, put your email after "set GAINS_CONTACT_EMAIL=", save, then close and restart Tickerman.'));
+    if (!state.live) main.append(h('p', { class: 'note' }, h('b', {}, 'Preview. '), 'This copy shows the hand-checked research only. The Tickerman website fills every page with live data from the SEC and other free sources.'));
     try { pg.render(main, params, ctx); } catch (e) { main.append(h('div', { class: 'err' }, `This page failed to draw: ${e.message}`)); console.error(e); }
     clearInterval(state.timer);
     if (state.live && pg.refreshMinutes) state.timer = setInterval(() => { if (!document.hidden) render(); stamp(); }, pg.refreshMinutes * 60000);
@@ -223,7 +236,35 @@
       state.live ? h('span', {}, h('b', {}, 'Live'), ` · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)
         : h('span', {}, h('b', {}, 'Preview')));
   }
-  const NAV = [['screener', 'Screener'], ['compare', 'Compare'], ['calendar', 'Calendar'], ['smart', 'Smart money'], ['portfolio', 'Portfolio']];
+  const NAV = [['stock', 'Stock'], ['compare', 'Compare'], ['screener', 'Screener'], ['calendar', 'Calendar'], ['smart', 'Smart money'], ['portfolio', 'Portfolio']];
+  const STOCK_TABS = [['overview', 'Overview', '▤'], ['score', 'Score', '◎'], ['financials', 'Financials', '▦'], ['holdings', 'Holdings', '◉'], ['shorts', 'Shorts', '↘'], ['events', 'Events', '⚑'], ['dcf', 'DCF calculator', 'Σ']];
+  const TOOLS = [['compare', 'Compare', '⇄'], ['screener', 'Screener', '≡'], ['calendar', 'Calendar', '▣'], ['smart', 'Smart money', '♦'], ['portfolio', 'Portfolio', '◫']];
+  const lastTicker = () => { try { return localStorage.getItem('gains.lastTicker') || 'AAPL'; } catch { return 'AAPL'; } };
+  let builtFor = null;
+  function buildNav() {
+    const t = lastTicker();
+    if (builtFor === t) return;
+    builtFor = t;
+    const nav = document.getElementById('nav');
+    if (nav) nav.replaceChildren(...NAV.map(([id, title]) => h('a', { href: id === 'stock' ? `/stock/${encodeURIComponent(t)}` : `/${id}`, 'data-id': id }, title)));
+    const side = document.getElementById('sidenav');
+    if (!side) return;
+    const link = (href, label, ic, data) => h('a', { href, ...data }, h('span', { class: 'ic', 'aria-hidden': 'true' }, ic), label);
+    side.replaceChildren(
+      link('/', 'Home', '⌂', { 'data-id': 'home' }),
+      h('div', { class: 'grp' }, 'Stock'),
+      h('a', { href: `/stock/${encodeURIComponent(t)}`, 'data-path': `/stock/${t}/overview`, class: 'stk' }, h('span', { class: 'ic', 'aria-hidden': 'true' }, '◆'), 'Stock', h('span', { class: 'tk' }, t)),
+      h('div', { class: 'sub' }, STOCK_TABS.map(([id, label, ic]) => link(`/stock/${encodeURIComponent(t)}${id === 'overview' ? '' : '/' + id}`, label, ic, { 'data-path': `/stock/${t}/${id}` }))),
+      h('div', { class: 'grp' }, 'Tools'),
+      ...TOOLS.map(([id, label, ic]) => link(`/${id}`, label, ic, { 'data-id': id })),
+      h('div', { class: 'grp' }, 'Research'),
+      ...sections.map(s => link(`/${s.id}`, s.title, '•', { 'data-id': s.id })));
+  }
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('gains.theme', t); } catch { }
+    const b = document.getElementById('theme-btn'); if (b) b.textContent = t === 'light' ? '☾ Dark theme' : '☀ Light theme';
+  }
   function searchBox(onPick, opts = {}) {
     const input = h('input', { type: 'search', placeholder: opts.placeholder || 'Search a stock: ticker or name', 'aria-label': 'Search stocks', autocomplete: 'off', class: 'q' });
     const list = h('div', { class: 'ac', hidden: true, role: 'listbox' });
@@ -243,23 +284,25 @@
   async function start() {
     try { const r = await fetch('/api/health'); const j = await r.json(); state.live = r.ok && j.ok === true; state.contactSet = j.contact_set; state.hosted = j.hosted; state.version = j.version; } catch { state.live = false; }
     if (/^#[a-z]/.test(location.hash)) history.replaceState(null, '', '/' + location.hash.slice(1).split('-')[0]);  // old bookmarks
-    const nav = document.getElementById('nav');
-    for (const [id, title] of NAV) nav.append(h('a', { href: `/${id}`, 'data-id': id }, title));
-    const more = h('details', { class: 'more' }, h('summary', {}, 'More'), h('div', { class: 'menu' }, sections.map(s => h('a', { href: `/${s.id}`, 'data-id': s.id }, s.title))));
-    nav.append(more);
-    document.addEventListener('click', e => { if (!e.target.closest('details.more')) more.open = false; });
+    buildNav();
+    setTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+    document.getElementById('theme-btn')?.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
+    const mb = document.getElementById('menu-btn');
+    mb?.addEventListener('click', e => { e.stopPropagation(); const open = document.body.classList.toggle('side-open'); mb.setAttribute('aria-expanded', String(open)); });
+    document.addEventListener('click', e => { if (document.body.classList.contains('side-open') && !e.target.closest('#side')) { document.body.classList.remove('side-open'); mb?.setAttribute('aria-expanded', 'false'); } });
+    const ver = document.getElementById('side-ver'); if (ver) ver.textContent = state.version ? `Version ${state.version}` : '';
     const sb = document.getElementById('searchbox'); if (sb) sb.append(searchBox());
     document.addEventListener('click', e => {
       const a = e.target.closest('a[href]');
       if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
       const href = a.getAttribute('href');
       if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/')) return;
-      e.preventDefault(); more.open = false; go(href);
+      e.preventDefault(); go(href);
     });
     addEventListener('popstate', render);
     render();
   }
 
   const ctx = { h, fmt, api, load, starBtn, isStarred, stars, saveStars, lineChart, bars, table, tabs, offline, go, page, searchBox, get live() { return state.live; }, get hosted() { return state.hosted; } };
-  window.Gains = { section, start, ...ctx };
+  window.Tickerman = { section, start, ...ctx };
 })();
