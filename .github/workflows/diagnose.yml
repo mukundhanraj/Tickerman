@@ -11,7 +11,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pypdf
+      - run: |
+          pip install pypdf
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr poppler-utils > /dev/null
       - env:
           GAINS_CONTACT_EMAIL: ${{ secrets.GAINS_CONTACT_EMAIL }}
           GAINS_CACHE_DIR: /tmp/gains-cache

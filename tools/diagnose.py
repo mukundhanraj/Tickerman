@@ -29,15 +29,16 @@ def get(url, n=1500, raw=False):
         print("GET failed", url, exc)
 
 
-import pypdf
-URLS = ['https://www.whitehouse.gov/wp-content/uploads/2026/11/President-Donald-J.-Trump-Periodic-Transaction-Report-11.01.26.pdf', 'https://www.whitehouse.gov/wp-content/uploads/2026/09/President-Donald-J.-Trump-Periodic-Transaction-Report-09.08.26.pdf', 'https://www.whitehouse.gov/wp-content/uploads/2026/04/President-Donald-J.-Trump-Periodic-Transaction-Report-4.20.26.pdf', 'https://www.whitehouse.gov/wp-content/uploads/2026/01/President-Donald-J.-Trump-Periodic-Transaction-Report-1.14.2026-.pdf']
-for u in URLS:
-    b = get(u, raw=True)
-    if not b:
-        continue
-    r = pypdf.PdfReader(io.BytesIO(b))
-    print("PAGES", len(r.pages), u)
-    for i in (0, 1, 2):
-        if i < len(r.pages):
-            print("---- page", i + 1)
-            print((r.pages[i].extract_text() or "")[:2500])
+from sources import officials
+from core.http import fetch
+for u in ["https://www.whitehouse.gov/wp-content/uploads/2026/04/President-Donald-J.-Trump-Periodic-Transaction-Report-4.20.26.pdf"]:
+    data, _ = fetch(u, ttl="forever")
+    pages = officials._pages(data)
+    print("PAGES", len(pages), [len(p) for p in pages])
+    for i in (1, 2):
+        print("---- page", i + 1)
+        print(pages[i][:3500])
+    import shutil
+    officials._resolve = lambda t: t
+    tr = officials.parse_278t(pages)
+    print("TRADES", len(tr), tr[:5], shutil.which("tesseract"))
