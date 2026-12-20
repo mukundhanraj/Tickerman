@@ -13,7 +13,10 @@ from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 import config
-from core.http import get_json, get_text
+import threading
+import time
+
+from core.http import forget, get_json, get_text
 from core.registry import route
 
 # ---------------------------------------------------------------- news
@@ -188,12 +191,27 @@ def _num(v):
         return None
 
 
+_AV_LOCK = threading.Lock()
+_AV_LAST = [0.0]
+
+
 def _alphavantage(t, price, out):
     """Alpha Vantage free key: company OVERVIEW (target, rating counts, forward P/E) and EARNINGS_ESTIMATES."""
     def call(fn):
-        data, _ = get_json("https://www.alphavantage.co/query", ttl="daily", params={"function": fn, "symbol": t, "apikey": config.ALPHAVANTAGE_KEY})
-        if isinstance(data, dict) and (data.get("Information") or data.get("Note") or data.get("Error Message")):
-            raise ValueError((data.get("Information") or data.get("Note") or data.get("Error Message"))[:140])
+        params = {"function": fn, "symbol": t, "apikey": config.ALPHAVANTAGE_KEY}
+        url = "https://www.alphavantage.co/query"
+        with _AV_LOCK:  # the free plan allows one request a second
+            wait = 1.2 - (time.time() - _AV_LAST[0])
+            if wait > 0:
+                time.sleep(wait)
+            data, _ = get_json(url, ttl="daily", params=params)
+            _AV_LAST[0] = time.time()
+        msg = isinstance(data, dict) and (data.get("Information") or data.get("Note") or data.get("Error Message"))
+        if msg:
+            forget(url, params)  # don't keep a limit message for 6 hours
+            msg = re.sub(r"https?://\S+", "", msg)
+            raise ValueError(("premium-only on Alpha Vantage" if "premium" in msg.lower() else
+                              "daily free limit reached (25 a day), try again tomorrow" if "per day" in msg.lower() or "rate limit" in msg.lower() else msg)[:140])
         return data
     try:
         ov = call("OVERVIEW")

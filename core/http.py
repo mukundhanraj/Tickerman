@@ -79,6 +79,17 @@ def fetch(url, ttl="daily", params=None, body=None, headers=None, timeout=30):
         return content, time.time()
 
 
+def forget(url, params=None, body=None):
+    """Drop a cached response (for example a rate-limit message that came back as a normal 200 reply)."""
+    if params:
+        url = url + ("&" if "?" in url else "?") + urllib.parse.urlencode(params, doseq=True)
+    key = url + "\n" + (json.dumps(body, sort_keys=True) if body is not None else "")
+    try:
+        _cache_path(key).unlink()
+    except OSError:
+        pass
+
+
 def get_json(url, ttl="daily", **kw):
     content, at = fetch(url, ttl=ttl, **kw)
     return json.loads(content.decode("utf-8")), at

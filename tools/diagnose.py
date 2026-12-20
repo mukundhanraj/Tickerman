@@ -24,7 +24,7 @@ def show(name, **kw):
         traceback.print_exc()
 
 
-for t in ("LLY", "AAPL"):
+for t in ("LLY",):
     show("stock/analyst", ticker=t)
 if config.FMP_KEY:  # which FMP endpoints the free plan allows for LLY, with FMP's exact message (key not printed)
     for path, extra in (("price-target-consensus", ""), ("grades-consensus", ""), ("analyst-estimates", "&period=annual&limit=3"),
@@ -35,3 +35,12 @@ if config.FMP_KEY:  # which FMP endpoints the free plan allows for LLY, with FMP
                 print("FMP", path, r.status, r.read()[:200])
         except urllib.error.HTTPError as e:
             print("FMP", path, e.code, e.read()[:300])
+if config.ALPHAVANTAGE_KEY:  # raw replies, spaced out (free plan: 1 a second, 25 a day)
+    import time
+    for fn in ("OVERVIEW", "EARNINGS_ESTIMATES"):
+        time.sleep(2)
+        try:
+            with urllib.request.urlopen(f"https://www.alphavantage.co/query?function={fn}&symbol=IBM&apikey={config.ALPHAVANTAGE_KEY}", timeout=30) as r:
+                print("AV", fn, r.read()[:700])
+        except urllib.error.HTTPError as e:
+            print("AV", fn, e.code, e.read()[:300])
