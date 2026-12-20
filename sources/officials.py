@@ -10,7 +10,11 @@ ticker are matched to the SEC company list. Amounts are the legal value ranges.
 """
 import html
 import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 from datetime import date, datetime
 
 from core.http import fetch, get_text
@@ -113,10 +117,30 @@ def oge_reports(progress=lambda s: None):
 
 # ---------- reading a report ----------
 
-def _pages(data):
-    import pypdf  # installed in the nightly Action
+def _pages(data, ocr=True):
+    """Text per page. Some of the President's reports are image-only scans: when tesseract and pdftoppm are installed
+    (the nightly Action installs them, free) those pages are OCR'd."""
     import io
-    return [(p.extract_text() or "").replace("\x00", "") for p in pypdf.PdfReader(io.BytesIO(data)).pages]
+    import pypdf  # installed in the nightly Action
+    pages = [(p.extract_text() or "").replace("\x00", "") for p in pypdf.PdfReader(io.BytesIO(data)).pages]
+    blank = [i for i, t in enumerate(pages) if len(re.sub(r"\s", "", t)) < 40]
+    if not (ocr and blank and shutil.which("tesseract") and shutil.which("pdftoppm")):
+        return pages
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf = os.path.join(tmp, "r.pdf")
+        with open(pdf, "wb") as fh:
+            fh.write(data)
+        for i in blank:
+            base = os.path.join(tmp, f"p{i}")
+            try:
+                subprocess.run(["pdftoppm", "-r", "200", "-gray", "-png", "-singlefile", "-f", str(i + 1), "-l", str(i + 1),
+                                pdf, base], check=True, timeout=90, capture_output=True)
+                out = subprocess.run(["tesseract", base + ".png", "stdout", "--psm", "6"], check=True, timeout=120,
+                                     capture_output=True)
+                pages[i] = out.stdout.decode("utf-8", "replace")
+            except Exception:
+                pass
+    return pages
 
 
 def _num(s):
@@ -162,15 +186,22 @@ def _kind(word):
     return ""
 
 
-ROW = re.compile(r"^\s*(\d{1,3})\s+(.{3,140}?)\s+(\S{3,14}(?:\s\(partial\))?)\s+(\d{1,2}/\d{1,2}/\d{4})\b(.*)$")
+ROW = re.compile(r"^\s*(\d{1,3})\s+(.{3,240})\s+([A-Za-z:'\-]\S{2,13}(?:\s\(partial\))?)\s+[·.]?(\d{1,2}/\d{1,2}/?\d{2,5})\b(.*)$")
 TYPED = re.compile(r"(?m)^(\d{1,3}) (.+?) (Purchase|Sale \([Pp]artial\)|Sale|Exchange) (\d{2}/\d{2}/\d{4}) (?:Yes|No) "
                    r"(Over \$[\d,]+|\$[\d,]+ -\s*\$[\d,]+|\$[\d,]+)")
 BOND = re.compile(r"%|\bNT\b|\bNTS\b|\bBD\b|\bBOND|\bTREAS|\bMUNI|\bPERP\b|\bDUE\b|\bCOUPON|\b\d{1,2}/\d{1,2}/\d{2,4}\b|\bREV\b|\bGO\b", re.I)
 
 
 def _iso(s):
+    m = re.match(r"(\d{1,2})/(\d{1,2})/?(\d{2,5})$", s)
+    if not m:
+        return ""
+    mo, d, y = m.groups()
+    if len(y) in (3, 5) or (len(y) == 4 and not y.startswith("20")):  # OCR read "28/2025" as "2812025"
+        y = y[-2:]
+    y = int(y) + (2000 if len(y) <= 2 else 0)
     try:
-        return datetime.strptime(s, "%m/%d/%Y").date().isoformat()
+        return date(y, int(mo), int(d)).isoformat()
     except ValueError:
         return ""
 
@@ -213,14 +244,16 @@ ABBR = {"FINL": "FINANCIAL", "NATL": "NATIONAL", "SVCS": "SERVICES", "SVC": "SER
         "ASSOC": "ASSOCIATES", "LABS": "LABORATORIES", "LAB": "LABORATORIES", "PPTYS": "PROPERTIES", "TECHNOLOGY": "TECHNOLOGIES",
         "TECH": "TECHNOLOGIES", "PHARMACEUTICAL": "PHARMACEUTICALS", "COMMUNICATION": "COMMUNICATIONS", "ENTMT": "ENTERTAINMENT",
         "INDS": "INDUSTRIES", "MATLS": "MATERIALS", "SOLUTION": "SOLUTIONS", "BK": "BANK", "AMER": "AMERICA", "&": "AND",
-        "MTRS": "MOTORS", "ENGR": "ENGINEERING", "DEV": "DEVELOPMENT", "CTLS": "CONTROLS", "INSTRS": "INSTRUMENTS",
+        "MTRS": "MOTORS", "COINC": "INC", "PTS": "PARTS", "INTERNTNL": "INTERNATIONAL", "RUBR": "RUBBER", "MTG": "MORTGAGE", "TR": "TRUST", "ENGR": "ENGINEERING", "DEV": "DEVELOPMENT", "CTLS": "CONTROLS", "INSTRS": "INSTRUMENTS",
         "SCIENTIFC": "SCIENTIFIC", "BANCORPORATION": "BANCORP", "RLTY": "REALTY", "ELEC": "ELECTRIC", "INVTS": "INVESTMENTS"}
 DROP = set("""INC INCORPORATED CORP CORPORATION CO COMPANY LTD LIMITED PLC HOLDINGS HOLDING GROUP THE COM NEW CL CLASS A B C
-CAP STK SHS SH ORD ADR ADS SPONSORED SPON NV N V SA AG LP LLC L P DEL DE REIT COMMON STOCK SHARES PAR VALUE""".split())
+CAP STK SHS SH ORD ADR ADS SPONSORED SPON NV N V SA AG LP LLC L P DEL DE REIT COMMON STOCK SHARES PAR VALUE AND""".split())
 
 
 def _tokens(name):
     s = re.sub(r"[^A-Z0-9& ]+", " ", name.upper().replace("'", ""))
+    s = re.sub(r"(?<=[A-Z]{3})(INCORPORATED|INC|CORP|COINC)\b", r" \1", s)  # OCR glued the suffix on: "INTELCORP"
+    s = s.replace("&", " & ")
     out = []
     for t in s.split():
         t = ABBR.get(t, t)
@@ -246,7 +279,10 @@ def _build_index():
         sq = "".join(toks)
         if len(sq) >= 5:
             squashed.setdefault(sq, row["ticker"])
-    _index.update(spaced=spaced, squashed=squashed)
+    by_letter = {}
+    for key in spaced:
+        by_letter.setdefault(key[:1], []).append(key)
+    _index.update(spaced=spaced, squashed=squashed, by_letter=by_letter)
     return _index
 
 
@@ -264,10 +300,27 @@ def match(name):
         for key in (" ".join(t), " ".join(sorted(t))):
             if key in idx["spaced"] and (len(t) > 1 or (not cut and len(key) >= 3) or (len(key) >= 5 and key.lower() not in STOP)):
                 return idx["spaced"][key]
+    head = toks[:-1] if len(toks) >= 3 and len(toks[-1]) <= 3 else toks  # drop OCR junk at the end
+    if len(head) >= 2:  # "PHILIP MORRIS" -> "PHILIP MORRIS INTERNATIONAL"
+        key = " ".join(head)
+        for k in idx["by_letter"].get(key[:1], []):
+            if k.startswith(key + " ") or k == key:
+                return idx["spaced"][k]
+    from sources.supplychain import ALIASES
+    alias = ALIASES.get(" ".join(toks).lower()) or ALIASES.get(" ".join(toks[:1]).lower() if len(toks) <= 2 else "")
+    if alias:
+        return alias
     sq = "".join(toks)
     for n in range(len(sq), 5, -1):  # OCR glued words together: "DATADOGINCCLACOM"
         if sq[:n] in idx["squashed"]:
             return idx["squashed"][sq[:n]]
+    # OCR misread letters ("STEPSlONE", "INTUmVE SURGICAL"): closest name starting with the same letter
+    key = " ".join(toks)
+    if len(key) >= 8:
+        import difflib
+        near = difflib.get_close_matches(key, idx["by_letter"].get(key[:1], []), n=1, cutoff=0.86)
+        if near:
+            return idx["spaced"][near[0]]
     return ""
 
 
@@ -306,7 +359,7 @@ def build(prev, progress=print):
             continue
         seen.add(r["url"])
         old = prev.get(r["url"])
-        if old is not None and old.get("chamber") == "Executive":
+        if old is not None and old.get("chamber") == "Executive" and (old.get("readable") or old.get("ocr_tried")):
             out.append(old)
             continue
         try:
@@ -316,6 +369,7 @@ def build(prev, progress=print):
             progress(f"Couldn't read {r['doc']}: {exc}")
             trades = []
         out.append(dict(r, chamber="Executive", district="", year=int((r["filed"] or "0")[:4] or 0),
-                        trades=trades, readable=bool(trades), source="OGE Form 278-T"))
+                        trades=trades, readable=bool(trades), source="OGE Form 278-T",
+                        ocr_tried=bool(shutil.which("tesseract"))))
     progress(f"Executive branch: {len(out)} reports, {sum(len(f['trades']) for f in out)} trades")
     return out
