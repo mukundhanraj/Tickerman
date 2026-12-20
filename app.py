@@ -25,11 +25,16 @@ def list_sections():
     return sorted(p.name for p in (config.WEB_DIR / "sections").glob("*.js"))
 
 
-def handle(method, path, query_string, auth_header=""):
+def handle(method, path, query_string, auth_header="", cookie="", body=b"", ctype=""):
     """One request in, (status, content_type, body_bytes, extra_headers) out.
     Shared by the local server below and by wsgi.py (the hosted website)."""
     if config.PASSWORD and not _authorised(auth_header):
         return 401, "text/plain; charset=utf-8", b"Password needed", [("WWW-Authenticate", 'Basic realm="Tickerman"')]
+    if path.startswith("/api/account/"):
+        from core import account
+        return account.handle(method, path[len("/api/account/"):].strip("/"), cookie, body, ctype)
+    if method != "GET":
+        return 405, "text/plain; charset=utf-8", b"Method not allowed", []
     if path.startswith("/api/"):
         status, obj = api(path[len("/api/"):].strip("/"), query_string)
         return status, "application/json; charset=utf-8", json.dumps(obj, default=str).encode(), [("Cache-Control", "no-store")]
@@ -96,8 +101,17 @@ class Handler(BaseHTTPRequestHandler):
             sys.stderr.write("%s\n" % (fmt % args))
 
     def do_GET(self):
+        self._serve("GET")
+
+    def do_POST(self):
+        self._serve("POST")
+
+    def _serve(self, method):
         url = urllib.parse.urlparse(self.path)
-        status, ctype, body, headers = handle("GET", url.path, url.query, self.headers.get("Authorization", ""))
+        n = min(int(self.headers.get("Content-Length") or 0), 2_000_000)
+        data = self.rfile.read(n) if n else b""
+        status, ctype, body, headers = handle(method, url.path, url.query, self.headers.get("Authorization", ""),
+                                              self.headers.get("Cookie", ""), data, self.headers.get("Content-Type", ""))
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))

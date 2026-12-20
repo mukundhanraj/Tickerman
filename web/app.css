@@ -261,3 +261,7 @@ nav#nav a{flex:none}
 .risk-parts{display:grid;gap:12px;margin:14px 0}
 .rp-top{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:4px}
 .bar.r>i{background:var(--bad)}
+.acct a.acct-in{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:8px;color:var(--ink);font-size:12.5px;overflow-wrap:anywhere}
+.acct a.acct-in .ic{color:var(--good);font-size:10px;margin-top:3px}
+.acct .btn{width:100%;justify-content:center}
+.gbtn{min-height:44px;margin:6px 0 10px}

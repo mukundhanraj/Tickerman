@@ -70,3 +70,15 @@ tests/            offline tests: python3 tests/test_app.py, then node tests/brow
 ```
 
 Not investment advice. Data can be revised by its publishers.
+
+
+## Sign in with Google (optional, free)
+
+Signing in saves your portfolio, watchlist, stars and screener settings to your own database, so they are there on any device.
+In your Vercel project add these, then redeploy:
+
+1. **Database:** Storage > Create Database > **Upstash for Redis** (free plan) > connect it to this project. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+2. **Google client ID:** in Google Cloud Console > APIs & Services > Credentials > Create credentials > OAuth client ID > Web application. Under *Authorized JavaScript origins* add your site address (for example `https://tickerman.vercel.app`, and `http://localhost:8000` for the PC version). Copy the client ID into Vercel as `GOOGLE_CLIENT_ID`.
+3. **Who may sign in:** add `ALLOWED_EMAILS` with your Google email (several emails: separate them with commas).
+
+Then open `/account` on the site and press *Sign in with Google*. On the PC version, data is saved in `.cache/accounts.json` instead of a database.

@@ -281,6 +281,89 @@
     input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
     return h('div', { class: 'search' }, input, list);
   }
+
+  // ---------- account: sign in with Google, keep saved data in the cloud ----------
+  const SYNC = ['gains.portfolio', 'gains.watchlist', 'gains.stars', 'gains.screener', 'gains.seen'];
+  const account = { cfg: null, email: null, status: '' };
+  let pushTimer = null, applying = false;
+  function localData() { const d = {}; for (const k of SYNC) { const v = localStorage.getItem(k); if (v != null) d[k] = v; } return d; }
+  async function post(path, body) {
+    const r = await fetch('/api/account/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}), credentials: 'same-origin' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+    return j;
+  }
+  function pushSoon() {
+    if (!account.email || applying) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(async () => { try { await post('data', { data: localData() }); account.status = 'Saved'; } catch (e) { account.status = 'Not saved: ' + e.message; } drawAcct(); }, 800);
+  }
+  const _set = Storage.prototype.setItem, _rm = Storage.prototype.removeItem;
+  Storage.prototype.setItem = function (k, v) { _set.call(this, k, v); if (this === window.localStorage && SYNC.includes(k)) pushSoon(); };
+  Storage.prototype.removeItem = function (k) { _rm.call(this, k); if (this === window.localStorage && SYNC.includes(k)) pushSoon(); };
+  // merge two saved values: lists are joined (no duplicates), anything else takes the cloud copy
+  function merge(cloud, local) {
+    try {
+      const a = JSON.parse(cloud), b = JSON.parse(local);
+      if (Array.isArray(a) && Array.isArray(b)) { const seen = new Set(a.map(x => JSON.stringify(x))); return JSON.stringify(a.concat(b.filter(x => !seen.has(JSON.stringify(x))))); }
+    } catch { }
+    return cloud;
+  }
+  async function pull(mergeLocal) {
+    const r = await fetch('/api/account/data', { credentials: 'same-origin' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+    const cloud = j.data || {}, local = localData();
+    applying = true;
+    try {
+      for (const k of SYNC) {
+        if (cloud[k] == null) continue;
+        const v = mergeLocal && local[k] != null ? merge(cloud[k], local[k]) : cloud[k];
+        if (v !== localStorage.getItem(k)) _set.call(localStorage, k, v);
+      }
+    } finally { applying = false; }
+    const merged = localData();
+    if (!j.updated || JSON.stringify(merged) !== JSON.stringify(cloud)) await post('data', { data: merged });
+    account.status = 'Synced';
+  }
+  function drawAcct() {
+    const box = document.getElementById('acct');
+    if (!box) return;
+    if (!account.cfg) { box.replaceChildren(); return; }
+    if (!account.cfg.enabled || account.cfg.storage === 'none') { box.replaceChildren(h('a', { href: '/account', class: 'small muted' }, 'Sign-in: not set up')); return; }
+    box.replaceChildren(account.email
+      ? h('a', { href: '/account', class: 'acct-in', title: account.status }, h('span', { class: 'ic', 'aria-hidden': 'true' }, '●'), h('span', {}, account.email, h('span', { class: 'small muted' }, account.status ? ` · ${account.status}` : '')))
+      : h('a', { href: '/account', class: 'btn sm red' }, 'Sign in with Google'));
+  }
+  async function initAccount() {
+    try { const r = await fetch('/api/account/config', { credentials: 'same-origin' }); account.cfg = await r.json(); account.email = account.cfg.email; } catch { account.cfg = null; }
+    drawAcct();
+    if (account.email && account.cfg.storage !== 'none') {
+      try { await pull(false); render(); } catch (e) { account.status = 'Sync failed: ' + e.message; }
+      drawAcct();
+    }
+  }
+  function loadGoogle() {
+    return window.google?.accounts?.id ? Promise.resolve() : new Promise((ok, fail) => {
+      const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = ok; s.onerror = () => fail(new Error('Google sign-in could not load'));
+      document.head.append(s);
+    });
+  }
+  function googleButton(box, onDone) {
+    loadGoogle().then(() => {
+      google.accounts.id.initialize({ client_id: account.cfg.client_id, callback: async resp => {
+        try { const j = await post('login', { credential: resp.credential }); account.email = j.email; account.status = 'Syncing…'; drawAcct(); await pull(true); drawAcct(); onDone && onDone(); }
+        catch (e) { box.append(h('div', { class: 'err' }, e.message)); }
+      } });
+      google.accounts.id.renderButton(box, { theme: document.documentElement.dataset.theme === 'light' ? 'outline' : 'filled_black', size: 'large', text: 'signin_with', shape: 'pill' });
+    }).catch(e => box.append(h('div', { class: 'err' }, e.message)));
+  }
+  async function signOut() {
+    try { await post('logout'); } catch { }
+    account.email = null; account.status = ''; drawAcct();
+    try { window.google?.accounts?.id?.disableAutoSelect(); } catch { }
+  }
+
   async function start() {
     try { const r = await fetch('/api/health'); const j = await r.json(); state.live = r.ok && j.ok === true; state.contactSet = j.contact_set; state.hosted = j.hosted; state.version = j.version; } catch { state.live = false; }
     if (/^#[a-z]/.test(location.hash)) history.replaceState(null, '', '/' + location.hash.slice(1).split('-')[0]);  // old bookmarks
@@ -301,8 +384,9 @@
     });
     addEventListener('popstate', render);
     render();
+    initAccount();
   }
 
-  const ctx = { h, fmt, api, load, starBtn, isStarred, stars, saveStars, lineChart, bars, table, tabs, offline, go, page, searchBox, get live() { return state.live; }, get hosted() { return state.hosted; } };
+  const ctx = { account, googleButton, signOut, h, fmt, api, load, starBtn, isStarred, stars, saveStars, lineChart, bars, table, tabs, offline, go, page, searchBox, get live() { return state.live; }, get hosted() { return state.hosted; } };
   window.Tickerman = { section, start, ...ctx };
 })();

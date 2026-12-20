@@ -77,12 +77,41 @@ def prepare_v2():
     smartmoney.book(wait=True)
 
 
+def check_account():
+    import os as _os
+    from core import account
+    js = lambda r: json.loads(r[2])
+    _os.environ.pop("GOOGLE_CLIENT_ID", None)
+    assert js(app.handle("GET", "/api/account/config", ""))["enabled"] is False
+    _os.environ["GOOGLE_CLIENT_ID"] = "cid"
+    _os.environ["ALLOWED_EMAILS"] = "me@example.com"
+    real = account.verify_google
+    account.verify_google = lambda c: {"good": "me@example.com", "other": "stranger@example.com"}[c]
+    try:
+        post = lambda path, body, cookie="", ct="application/json": app.handle("POST", path, "", "", cookie, json.dumps(body).encode(), ct)
+        assert post("/api/account/login", {"credential": "other"})[0] == 403, "only allowed emails"
+        assert post("/api/account/login", {"credential": "good"}, ct="text/plain")[0] == 415, "JSON only"
+        st, _, body, hdrs = post("/api/account/login", {"credential": "good"})
+        assert st == 200, body
+        cookie = dict(hdrs)["Set-Cookie"].split(";")[0]
+        assert js(app.handle("GET", "/api/account/config", "", "", cookie))["email"] == "me@example.com"
+        assert app.handle("GET", "/api/account/data", "", "", "tm_session=forged.sig")[0] == 401
+        assert post("/api/account/data", {"data": {"gains.watchlist": "[\"AAPL\"]"}}, cookie)[0] == 200
+        assert js(app.handle("GET", "/api/account/data", "", "", cookie))["data"]["gains.watchlist"] == "[\"AAPL\"]"
+        assert app.handle("POST", "/api/sec/latest", "", "", cookie, b"", "")[0] == 405
+    finally:
+        account.verify_google = real
+        for k in ("GOOGLE_CLIENT_ID", "ALLOWED_EMAILS"):
+            _os.environ.pop(k, None)
+
+
 def check_v2():
     f = app.ROUTES["stock/financials"]["fn"](ticker="AAPL")
     q = {r["end"]: r for r in f["quarterly"]}
     assert round(q["2025-09-30"]["revenue"]) == round(200e9 * 1.08 ** 9 * 0.29), "Q4 = year minus nine months"
     assert round(q["2025-06-30"]["operating_cash_flow"]) == round(70e9 * 1.07 ** 9 * 0.25), "cash-flow quarter from year-to-date figures"
     assert f["ttm"][-1]["ratios"]["revenue_growth"] is not None and abs(f["ttm"][-1]["ratios"]["revenue_growth"] - 8) < 0.5, "TTM growth"
+    check_account()
     pa = app.ROUTES["portfolio/analysis"]["fn"](holdings="AAPL:10,MSFT:5")
     assert 1 <= pa["risk"] <= 10 and pa["risk_label"], pa
     assert [f["years"] for f in pa["forecast"]] == [1, 3, 5] and all(f["bad"] < f["middle"] < f["good"] for f in pa["forecast"]), pa["forecast"]
