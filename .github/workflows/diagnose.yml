@@ -1,0 +1,18 @@
+# Manual check of outside data sources (prints responses in the log). Safe to run any time.
+name: Diagnose sources
+on:
+  workflow_dispatch: {}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pypdf
+      - env:
+          GAINS_CONTACT_EMAIL: ${{ secrets.GAINS_CONTACT_EMAIL }}
+          GAINS_CACHE_DIR: /tmp/gains-cache
+        run: python3 tools/diagnose.py
