@@ -1,0 +1,39 @@
+"""Settings for the Gains dashboard. Everything can be overridden with environment variables."""
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = ROOT / "data"
+WEB_DIR = ROOT / "web"
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip() if (ROOT / "VERSION").exists() else "dev"
+# On a hosted server (Vercel) only /tmp can be written.
+HOSTED = bool(os.environ.get("VERCEL") or os.environ.get("GAINS_HOSTED"))
+CACHE_DIR = Path(os.environ.get("GAINS_CACHE_DIR", "/tmp/gains-cache" if HOSTED else ROOT / ".cache"))
+# Optional: a password for the hosted website (anyone with the link would otherwise see it).
+PASSWORD = os.environ.get("GAINS_PASSWORD", "")
+
+HOST = os.environ.get("GAINS_HOST", "127.0.0.1")
+PORT = int(os.environ.get("GAINS_PORT", "8000"))
+
+# The SEC asks every automated client to identify itself with a name and contact email.
+# Set GAINS_CONTACT_EMAIL to your own email before running (see README).
+CONTACT_EMAIL = os.environ.get("GAINS_CONTACT_EMAIL", "")
+USER_AGENT = f"GainsDashboard/2.0 ({CONTACT_EMAIL or 'personal research use'})"
+
+# How long each kind of data is kept before it is fetched again (seconds).
+TTL = {
+    "live": 10 * 60,          # SEC current-filings feeds, Form 4s, Federal Register
+    "daily": 6 * 60 * 60,     # FRED series, USAspending, Grants.gov
+    "slow": 24 * 60 * 60,     # World Bank, IMF, company facts, 13F holdings
+    "forever": 30 * 24 * 60 * 60,  # filed documents never change
+}
+
+# Optional keys. The dashboard works without them.
+ANTHROPIC_MODEL = os.environ.get("GAINS_MODEL", "claude-opus-5-5")
+# Optional free price keys, used only if the free no-key price sources fail.
+TIINGO_KEY = os.environ.get("TIINGO_KEY", "")
+STOOQ_KEY = os.environ.get("STOOQ_KEY", "")
+DATA_GOV_IN_KEY = os.environ.get("DATA_GOV_IN_KEY", "")  # free key from data.gov.in
+
+# SEC allows at most 10 requests a second; we stay well under it.
+SEC_MIN_INTERVAL = 0.15

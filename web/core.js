@@ -1,0 +1,265 @@
+/* Gains core: section registry, routing, data access, stars, and small UI helpers.
+   A section file calls Gains.section({id, title, order, refreshMinutes, render(root, ctx)}). */
+(function () {
+  const sections = [];
+  const state = { live: null, current: null, timer: null, snapshot: null };
+
+  // ---------- DOM helper: strings always become text, never HTML ----------
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'on') for (const [ev, fn] of Object.entries(v)) el.addEventListener(ev, fn);
+      else if (k === 'style') el.setAttribute('style', v);
+      else if (k === 'href') el.setAttribute('href', safeUrl(v));
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid == null || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    if (tag === 'a' && /^https?:/.test(el.getAttribute('href') || '')) { el.target = '_blank'; el.rel = 'noopener'; }
+    return el;
+  }
+  function safeUrl(u) { u = String(u || ''); return /^(https?:\/\/|#|\/)/.test(u) || !/^[a-z]+:/i.test(u) ? u : '#'; }
+
+  // ---------- formatting ----------
+  const fmt = {
+    num(v, d = 1) { return v == null || isNaN(v) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 }); },
+    pct(v, d = 1) { return v == null || isNaN(v) ? '—' : `${Number(v).toFixed(d)}%`; },
+    signed(v, d = 1, unit = '') { return v == null || isNaN(v) ? '—' : `${v > 0 ? '+' : ''}${Number(v).toFixed(d)}${unit}`; },
+    usd(v) {
+      if (v == null || isNaN(v)) return '—';
+      const a = Math.abs(v), s = v < 0 ? '-' : '';
+      if (a >= 1e12) return `${s}$${(a / 1e12).toFixed(2)}T`;
+      if (a >= 1e9) return `${s}$${(a / 1e9).toFixed(2)}B`;
+      if (a >= 1e6) return `${s}$${(a / 1e6).toFixed(1)}M`;
+      if (a >= 1e3) return `${s}$${(a / 1e3).toFixed(0)}K`;
+      return `${s}$${a.toFixed(0)}`;
+    },
+    date(s) { if (!s) return '—'; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: d ? 'numeric' : undefined }); },
+    ago(epoch) { if (!epoch) return ''; const m = Math.round((Date.now() / 1000 - epoch) / 60); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; },
+  };
+
+  // ---------- data ----------
+  function key(path, params) {
+    const q = Object.entries(params || {}).filter(([, v]) => v !== '' && v != null).sort().map(([k, v]) => `${k}=${v}`).join('&');
+    return q ? `${path}?${q}` : path;
+  }
+  async function api(path, params) {
+    if (state.live) {
+      const r = await fetch(`/api/${key(path, params)}`);
+      const body = await r.json().catch(() => ({ error: `Bad response (${r.status})` }));
+      if (!r.ok) throw new Error(body.error || `Error ${r.status}`);
+      return body;
+    }
+    if (!state.snapshot) state.snapshot = await fetch('/snapshot.json').then(r => r.json()).catch(() => ({}));
+    const hit = state.snapshot[key(path, params)];
+    if (hit === undefined) { const e = new Error('Live data needs the desktop app.'); e.snapshot = true; throw e; }
+    return hit;
+  }
+
+  // Render an async block: shows a loading line, then fn(data) or an error.
+  function load(target, path, params, fn) {
+    const box = h('div', { class: 'spin' }, 'Loading…');
+    target.append(box);
+    const t0 = Date.now();
+    const slow = setInterval(() => {
+      const s = Math.round((Date.now() - t0) / 1000);
+      box.textContent = `Still loading (${s}s). The first time, big filings are downloaded from the SEC, which can take a minute or two. After that they open instantly.`;
+    }, 5000);
+    api(path, params).then(d => { clearInterval(slow); box.replaceWith(fn(d) || h('span')); })
+      .catch(e => { clearInterval(slow); box.replaceWith(e.snapshot ? offline() : h('div', { class: 'err' }, e.message)); });
+    return box;
+  }
+  function offline() {
+    return h('div', { class: 'empty' }, 'This part reads live data, which this preview copy cannot reach. Open your Gains website to see it.');
+  }
+
+  // ---------- stars ----------
+  const STAR_KEY = 'gains.stars';
+  function stars() { try { return JSON.parse(localStorage.getItem(STAR_KEY) || '[]'); } catch { return []; } }
+  function saveStars(list) { try { localStorage.setItem(STAR_KEY, JSON.stringify(list)); } catch { } }
+  function isStarred(id) { return stars().some(s => s.id === id); }
+  function toggleStar(item) {
+    const list = stars(); const i = list.findIndex(s => s.id === item.id);
+    if (i >= 0) list.splice(i, 1); else list.unshift({ ...item, starredAt: new Date().toISOString(), note: '' });
+    saveStars(list); return i < 0;
+  }
+  function starBtn(item) {
+    const b = h('button', { class: 'star', type: 'button', 'aria-pressed': String(isStarred(item.id)), title: 'Star to check later', 'aria-label': `Star ${item.title}` }, '★');
+    b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(toggleStar(item))); });
+    return b;
+  }
+
+  // ---------- charts ----------
+  const tip = () => document.getElementById('tip');
+  function showTip(ev, text) { const t = tip(); t.hidden = false; t.textContent = text; const x = Math.min(ev.clientX + 12, innerWidth - 270); t.style.left = x + 'px'; t.style.top = (ev.clientY + 14) + 'px'; }
+  function hideTip() { tip().hidden = true; }
+
+  /* points: [{x: label/date string, y: number, f?: bool forecast}] */
+  function lineChart(points, opts = {}) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'chart' + (opts.small ? ' sm' : ''));
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', opts.label || 'Chart');
+    const pts = points.filter(p => p.y != null && !isNaN(p.y));
+    const draw = () => {
+      const W = svg.clientWidth || 600, H = svg.clientHeight || (opts.small ? 60 : 220);
+      while (svg.firstChild) svg.firstChild.remove();
+      if (pts.length < 2) return;
+      const padL = opts.small ? 2 : 64, padR = 8, padT = 8, padB = opts.small ? 2 : 22;
+      let lo = Math.min(...pts.map(p => p.y)), hi = Math.max(...pts.map(p => p.y));
+      if (opts.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      if (lo === hi) { lo -= 1; hi += 1; }
+      const X = i => padL + (i / (pts.length - 1)) * (W - padL - padR);
+      const Y = v => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
+      const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
+      if (!opts.small) {
+        for (const v of [lo, (lo + hi) / 2, hi]) {
+          el('line', { x1: padL, x2: W - padR, y1: Y(v), y2: Y(v), stroke: 'var(--line)' });
+          const t = el('text', { x: padL - 6, y: Y(v) + 4, 'text-anchor': 'end' }); t.textContent = opts.format ? opts.format(v) : fmt.num(v, Math.abs(hi - lo) < 10 ? 1 : 0);
+        }
+        if (lo < 0 && hi > 0) el('line', { x1: padL, x2: W - padR, y1: Y(0), y2: Y(0), stroke: 'var(--mute)' });
+        const first = el('text', { x: padL, y: H - 4 }); first.textContent = String(pts[0].x).slice(0, 7);
+        const last = el('text', { x: W - padR, y: H - 4, 'text-anchor': 'end' }); last.textContent = String(pts[pts.length - 1].x).slice(0, 7);
+      }
+      const split = pts.findIndex(p => p.f);
+      const path = arr => arr.map(([i, p], n) => `${n ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
+      const idx = pts.map((p, i) => [i, p]);
+      const solid = split > 0 ? idx.slice(0, split + 1) : idx;
+      el('path', { d: path(solid), fill: 'none', stroke: opts.color || 'var(--ink)', 'stroke-width': 2 });
+      if (split > 0) el('path', { d: path(idx.slice(split)), fill: 'none', stroke: 'var(--red)', 'stroke-width': 2, 'stroke-dasharray': '5 4' });
+      const lp = pts[pts.length - 1];
+      el('circle', { cx: X(pts.length - 1), cy: Y(lp.y), r: 3.5, fill: split > 0 ? 'var(--red)' : (opts.color || 'var(--ink)') });
+      const hit = el('rect', { x: padL, y: 0, width: Math.max(0, W - padL - padR), height: H, fill: 'transparent' });
+      const cursor = el('line', { x1: 0, x2: 0, y1: padT, y2: H - padB, stroke: 'var(--red)', opacity: 0 });
+      hit.addEventListener('pointermove', ev => {
+        const r = svg.getBoundingClientRect(); const i = Math.max(0, Math.min(pts.length - 1, Math.round((ev.clientX - r.left - padL) / (W - padL - padR) * (pts.length - 1))));
+        cursor.setAttribute('x1', X(i)); cursor.setAttribute('x2', X(i)); cursor.setAttribute('opacity', 1);
+        showTip(ev, `${pts[i].x}${pts[i].f ? ' (forecast)' : ''}: ${opts.format ? opts.format(pts[i].y) : fmt.num(pts[i].y, 2)}`);
+      });
+      hit.addEventListener('pointerleave', () => { cursor.setAttribute('opacity', 0); hideTip(); });
+    };
+    const ro = new ResizeObserver(draw); ro.observe(svg);
+    return svg;
+  }
+
+  /* rows: [{label, value, text?}] horizontal % bars */
+  function bars(rows, opts = {}) {
+    const max = opts.max || Math.max(...rows.map(r => Math.abs(r.value) || 0), 1);
+    return h('div', { class: 'bars' }, rows.map(r =>
+      h('div', { class: 'b' }, h('span', {}, r.label),
+        h('div', { class: 'bar' + (opts.red ? ' r' : '') }, h('i', { style: `width:${Math.max(0.5, Math.abs(r.value) / max * 100).toFixed(2)}%` })),
+        h('span', {}, r.text ?? fmt.pct(r.value)))));
+  }
+
+  function table(cols, rows) {
+    const t = h('table', { class: 'stack' },
+      h('thead', {}, h('tr', {}, cols.map(c => h('th', { class: c.n ? 'n' : '' }, c.label)))),
+      h('tbody', {}, rows.map(r => h('tr', {}, cols.map(c => h('td', { class: c.n ? 'n' : '', 'data-l': c.label }, c.get(r)))))));
+    return h('div', { class: 'scroll' }, t);
+  }
+
+  function tabs(items, onPick, initial) {
+    const box = h('div', { class: 'tabs', role: 'group' });
+    const pick = id => { for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.id === id)); onPick(id); };
+    for (const it of items) box.append(h('button', { type: 'button', 'data-id': it.id, 'aria-pressed': 'false', on: { click: () => pick(it.id) } }, it.label));
+    queueMicrotask(() => pick(initial || items[0].id));
+    return box;
+  }
+
+  // ---------- pages, sections and routing ----------
+  // A page has a path pattern such as '/stock/:ticker/:tab?'. Old-style sections are pages at '/<id>'.
+  const pages = [];
+  function section(def) { sections.push(def); sections.sort((a, b) => (a.order || 50) - (b.order || 50)); }
+  function page(def) { pages.push(def); }
+  function match(pattern, path) {
+    const p = pattern.split('/').filter(Boolean), a = path.split('/').filter(Boolean).map(decodeURIComponent);
+    const params = {};
+    for (let i = 0; i < Math.max(p.length, a.length); i++) {
+      const seg = p[i];
+      if (seg == null) return null;
+      if (seg.startsWith(':')) { const opt = seg.endsWith('?'); const k = seg.slice(1).replace('?', ''); if (a[i] == null) { if (opt) continue; return null; } params[k] = a[i]; }
+      else if (seg !== a[i]) return null;
+    }
+    return params;
+  }
+  function resolveRoute() {
+    const path = location.pathname.replace(/\/+$/, '') || '/';
+    for (const pg of pages) { const params = match(pg.path, path); if (params) return { pg, params }; }
+    const id = path.slice(1).split('/')[0];
+    const sec = sections.find(s => s.id === id);
+    if (sec) return { pg: { path: '/' + sec.id, nav: sec.id, title: sec.title, render: (root, params) => sec.render(root, ctx), refreshMinutes: sec.refreshMinutes }, params: {} };
+    return { pg: pages.find(p => p.path === '/') || { render: r => r.append(h('p', {}, 'Page not found.')) }, params: {} };
+  }
+  function go(url, replace) {
+    if (url === location.pathname + location.search && !replace) return;
+    history[replace ? 'replaceState' : 'pushState'](null, '', url);
+    render();
+    scrollTo(0, 0);
+  }
+  function render() {
+    const { pg, params } = resolveRoute();
+    state.current = pg;
+    const navId = pg.nav || (pg.path || '').split('/')[1] || 'home';
+    for (const a of document.querySelectorAll('#nav a')) a.toggleAttribute('aria-current', false), a.dataset.id === navId && a.setAttribute('aria-current', 'page');
+    document.title = (typeof pg.title === 'function' ? pg.title(params) : pg.title) ? `${typeof pg.title === 'function' ? pg.title(params) : pg.title} · Gains` : 'Gains';
+    const main = document.getElementById('main');
+    main.replaceChildren();
+    if (state.live && state.contactSet === false) main.append(h('p', { class: 'note' }, h('b', {}, 'One setting missing. '), state.hosted ? 'Add GAINS_CONTACT_EMAIL in your Vercel project settings (Environment Variables), then redeploy. The SEC blocks tools that do not give a contact email.' : 'The SEC blocks tools that do not give a contact email, so company, fund and insider data may fail. Open settings.bat in Notepad, put your email after "set GAINS_CONTACT_EMAIL=", save, then close and restart Gains.'));
+    if (!state.live) main.append(h('p', { class: 'note' }, h('b', {}, 'Preview. '), 'This copy shows the hand-checked research only. The Gains website fills every page with live data from the SEC and other free sources.'));
+    try { pg.render(main, params, ctx); } catch (e) { main.append(h('div', { class: 'err' }, `This page failed to draw: ${e.message}`)); console.error(e); }
+    clearInterval(state.timer);
+    if (state.live && pg.refreshMinutes) state.timer = setInterval(() => { if (!document.hidden) render(); stamp(); }, pg.refreshMinutes * 60000);
+    stamp();
+  }
+  function stamp() {
+    const s = document.getElementById('status');
+    if (!s) return;
+    s.replaceChildren(h('span', { class: 'dot' + (state.live ? '' : ' snap') }),
+      state.live ? h('span', {}, h('b', {}, 'Live'), ` · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)
+        : h('span', {}, h('b', {}, 'Preview')));
+  }
+  const NAV = [['screener', 'Screener'], ['compare', 'Compare'], ['calendar', 'Calendar'], ['smart', 'Smart money'], ['portfolio', 'Portfolio']];
+  function searchBox(onPick, opts = {}) {
+    const input = h('input', { type: 'search', placeholder: opts.placeholder || 'Search a stock: ticker or name', 'aria-label': 'Search stocks', autocomplete: 'off', class: 'q' });
+    const list = h('div', { class: 'ac', hidden: true, role: 'listbox' });
+    let timer, items = [], sel = -1;
+    const pick = it => { list.hidden = true; input.value = opts.keep ? it.ticker : ''; (onPick || (t => go(`/stock/${encodeURIComponent(t.ticker)}`)))(it); };
+    const draw = () => { list.replaceChildren(...items.map((it, i) => h('button', { type: 'button', role: 'option', 'aria-selected': String(i === sel), on: { mousedown: e => { e.preventDefault(); pick(it); } } }, h('b', {}, it.ticker), ' ', h('span', { class: 'muted' }, it.name)))); list.hidden = !items.length; };
+    input.addEventListener('input', () => { clearTimeout(timer); const q = input.value.trim(); if (!q) { items = []; draw(); return; } timer = setTimeout(() => api('sec/search', { q, limit: 8 }).then(r => { items = r; sel = -1; draw(); }).catch(() => { }), 180); });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); draw(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); draw(); e.preventDefault(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (items[sel]) pick(items[sel]); else if (input.value.trim()) pick({ ticker: input.value.trim().toUpperCase(), name: '' }); }
+      else if (e.key === 'Escape') { list.hidden = true; }
+    });
+    input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
+    return h('div', { class: 'search' }, input, list);
+  }
+  async function start() {
+    try { const r = await fetch('/api/health'); const j = await r.json(); state.live = r.ok && j.ok === true; state.contactSet = j.contact_set; state.hosted = j.hosted; state.version = j.version; } catch { state.live = false; }
+    if (/^#[a-z]/.test(location.hash)) history.replaceState(null, '', '/' + location.hash.slice(1).split('-')[0]);  // old bookmarks
+    const nav = document.getElementById('nav');
+    for (const [id, title] of NAV) nav.append(h('a', { href: `/${id}`, 'data-id': id }, title));
+    const more = h('details', { class: 'more' }, h('summary', {}, 'More'), h('div', { class: 'menu' }, sections.map(s => h('a', { href: `/${s.id}`, 'data-id': s.id }, s.title))));
+    nav.append(more);
+    document.addEventListener('click', e => { if (!e.target.closest('details.more')) more.open = false; });
+    const sb = document.getElementById('searchbox'); if (sb) sb.append(searchBox());
+    document.addEventListener('click', e => {
+      const a = e.target.closest('a[href]');
+      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+      const href = a.getAttribute('href');
+      if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/api/')) return;
+      e.preventDefault(); more.open = false; go(href);
+    });
+    addEventListener('popstate', render);
+    render();
+  }
+
+  const ctx = { h, fmt, api, load, starBtn, isStarred, stars, saveStars, lineChart, bars, table, tabs, offline, go, page, searchBox, get live() { return state.live; }, get hosted() { return state.hosted; } };
+  window.Gains = { section, start, ...ctx };
+})();

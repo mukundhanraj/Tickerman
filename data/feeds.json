@@ -1,0 +1,37 @@
+[
+ {
+  "country": "USA",
+  "name": "Federal Reserve press releases",
+  "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+  "note": "",
+  "page": ""
+ },
+ {
+  "country": "IND",
+  "name": "Reserve Bank of India press releases",
+  "url": "https://www.rbi.org.in/pressreleases_rss.xml",
+  "note": "",
+  "page": "https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx"
+ },
+ {
+  "country": "IND",
+  "name": "Press Information Bureau (central government)",
+  "url": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
+  "note": "PIB often refuses automated readers. When it does, use the link to read the releases on its site.",
+  "page": "https://pib.gov.in/allRel.aspx"
+ },
+ {
+  "country": "GBR",
+  "name": "Bank of England news",
+  "url": "https://www.bankofengland.co.uk/rss/news",
+  "note": "",
+  "page": ""
+ },
+ {
+  "country": "EUZ",
+  "name": "European Central Bank press",
+  "url": "https://www.ecb.europa.eu/rss/press.html",
+  "note": "",
+  "page": ""
+ }
+]

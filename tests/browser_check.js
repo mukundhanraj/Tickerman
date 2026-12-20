@@ -1,0 +1,68 @@
+// node tests/browser_check.js [shots_dir]   (with `python3 tests/test_app.py --serve` running)
+// Opens every page of the site against fixture data and fails on script errors, broken text or phone overflow.
+const { chromium } = require('playwright');
+(async () => {
+  const shots = process.argv[2];
+  const b = await chromium.launch();
+  const page = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  const B = 'http://127.0.0.1:8765';
+  const shot = async name => { if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); };
+  async function visit(path, name, wait = 1800, act) {
+    await page.goto(B + path); await page.waitForTimeout(wait);
+    if (act) await act();
+    const text = await page.innerText('main');
+    for (const bad of ['failed to draw', 'No fixture', 'Traceback', 'undefined', 'NaN', '[object']) if (text.includes(bad)) { const i = text.indexOf(bad); errors.push(`${name}: shows "${bad}": ` + text.slice(Math.max(0, i - 100), i + 80).replace(/\n/g, ' ')); }
+    if (/(^|\n)null(\n|$)/.test(text)) errors.push(`${name}: shows a stray "null"`);
+    await shot(name);
+  }
+  await visit('/', 'home', 2000, async () => {
+    await page.fill('.hero input.q', 'app'); await page.waitForTimeout(700);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForTimeout(3000);
+    if (!page.url().includes('/stock/AAPL')) errors.push('search did not open the stock page: ' + page.url());
+    await page.click('text=+ Watchlist'); await page.goBack(); await page.waitForTimeout(2500);
+  });
+  await visit('/stock/AAPL', 'stock-overview', 4000);
+  for (const tab of ['score', 'financials', 'holdings', 'shorts', 'events', 'dcf']) await visit(`/stock/AAPL/${tab}`, `stock-${tab}`, 3500);
+  await page.goto(B + '/stock/AAPL/events'); await page.waitForTimeout(2500);
+  await page.click("button:text-is('Read the opening') >> nth=0"); await page.waitForTimeout(1200);
+  if (!(await page.innerText('main')).includes('press release')) errors.push('8-K opening paragraph missing');
+  await page.goto(B + '/stock/AAPL/financials'); await page.waitForTimeout(2500);
+  await page.click("button:text-is('Statements')"); await page.click("button:text-is('Annual')"); await page.waitForTimeout(600);
+  if (!(await page.innerText('main')).includes('Income statement')) errors.push('statements view missing');
+  await shot('stock-statements');
+  await page.click("button:text-is('Ratios')"); await page.waitForTimeout(600); await shot('stock-ratios');
+  await page.goto(B + '/stock/AAPL/dcf'); await page.waitForTimeout(2500);
+  const dcf = await page.innerText('main');
+  if (!dcf.includes('Fair value today') || !/\$\d/.test(await page.innerText('.dcf .grid'))) errors.push('DCF shows no result');
+  if (!page.url().includes('?m=')) errors.push('DCF settings not in the address');
+  await visit('/screener', 'screener', 3000, async () => { await page.click('text=Cash machines'); await page.waitForTimeout(400); await page.click("text=Quality at a fair price"); await page.waitForTimeout(400); });
+  await visit('/compare?t=AAPL,MSFT', 'compare', 3500);
+  await visit('/calendar?week=2026-12-14', 'calendar', 2500);
+  for (const tab of ['congress', 'investors', 'insiders']) await visit(`/smart/${tab}`, `smart-${tab}`, 3000);
+  await visit('/portfolio?add=AAPL', 'portfolio', 1500, async () => {
+    await page.fill('input[aria-label=Shares]', '10'); await page.fill("input[aria-label='Cost per share']", '150');
+    await page.click("button:text-is('Add')"); await page.waitForTimeout(2500);
+  });
+  if (!(await page.innerText('main')).includes('Allocation')) errors.push('portfolio did not add the holding');
+  await shot('portfolio');
+  await visit('/', 'home-after', 3500);
+  await visit('/companies', 'companies', 2000, async () => { await page.fill('main input[type=search]', 'AAPL'); await page.click('button[type=submit]'); await page.waitForTimeout(2000); });
+  await visit('/funds', 'funds', 1500, async () => { await page.click('text=Vanguard Group'); await page.waitForTimeout(2500); });
+  await visit('/etfs', 'etfs', 1500, async () => { await page.click("button:text-is('SPY')"); await page.waitForTimeout(2000); });
+  for (const s of ['countries', 'money', 'starred', 'data']) await visit('/' + s, s, 2500);
+  await page.goto(B + '/#countries'); await page.waitForTimeout(1500);
+  if (!page.url().endsWith('/countries')) errors.push('old #countries bookmark did not redirect: ' + page.url());
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const p of ['/', '/stock/AAPL', '/stock/AAPL/score', '/stock/AAPL/financials', '/stock/AAPL/dcf', '/screener', '/calendar?week=2026-12-14', '/portfolio', '/countries']) {
+    await page.goto(B + p); await page.waitForTimeout(2800);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (wide > 2) errors.push(`${p} is ${wide}px wider than a phone`);
+  }
+  await page.goto(B + '/stock/AAPL'); await page.waitForTimeout(3500); await shot('phone-stock');
+  await b.close();
+  console.log(errors.length ? errors.join('\n') : 'BROWSER OK');
+  process.exit(errors.length ? 1 : 0);
+})();

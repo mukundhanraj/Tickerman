@@ -1,0 +1,240 @@
+"""End-to-end check without internet: every API route against fixtures, then every page in a real browser.
+
+    python3 tests/test_app.py            (needs Playwright for the browser part; skipped if missing)
+"""
+import io
+import json
+import os
+import sys
+import tempfile
+import threading
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+os.environ["GAINS_CACHE_DIR"] = tempfile.mkdtemp()
+os.environ["GAINS_PORT"] = "8765"
+
+import fixtures  # noqa: E402
+
+
+class FakeResp(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def fake_urlopen(req, timeout=None):
+    url = req.full_url if hasattr(req, "full_url") else req
+    data = fixtures.route(url, getattr(req, "data", None))
+    return FakeResp(data.encode() if isinstance(data, str) else data)
+
+
+urllib.request.urlopen = fake_urlopen
+import app  # noqa: E402
+
+CALLS = [
+    ("sec/latest", {"form": "8-K"}), ("sec/latest", {"form": "10-K"}), ("sec/ipos", {}), ("sec/company", {"q": "AAPL"}),
+    ("sec/search", {"q": "app"}), ("sec/fundamentals", {"q": "AAPL"}), ("sec/insiders", {"q": "AAPL"}), ("sec/insiders", {}), ("sec/insiders", {"count": "60"}), ("sec/latest", {"form": "4", "count": "33"}),
+    ("funds/list", {}), ("funds/search", {"q": "tiger"}), ("funds/holdings", {"cik": "0000102909"}), ("funds/history", {"cik": "0000102909"}),
+    ("funds/who-owns", {"q": "NVIDIA"}), ("etfs/list", {}), ("etfs/holdings", {"ticker": "SPY"}),
+    ("country/us", {}), ("fred/series", {"id": "UNRATE", "transform": "yoy"}), ("worldbank/countries", {}), ("worldbank/indicators", {"country": "IND"}),
+    ("imf/outlook", {"country": "IND"}), ("country/profile", {"country": "IND"}), ("country/headlines", {"country": "USA"}),
+    ("gov/us-decisions", {"kind": "executive"}), ("gov/feeds", {"country": "IND"}), ("consumer/us", {}), ("consumer/india-upi", {}),
+    ("money/technologies", {}), ("money/us-spending-trend", {"tech": "quantum"}), ("money/us-top-awards", {"tech": "quantum"}),
+    ("money/upcoming-grants", {"tech": "quantum"}), ("ai/status", {}),
+    ("prices/history", {"ticker": "AAPL", "range": "1y"}), ("prices/history", {"ticker": "AAPL", "range": "max"}), ("prices/quotes", {"tickers": "AAPL,MSFT"}),
+    ("stock/financials", {"ticker": "AAPL"}), ("stock/overview", {"ticker": "AAPL"}), ("stock/events", {"ticker": "AAPL"}),
+    ("stock/event-text", {"url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/8k.htm"}),
+    ("stock/shorts", {"ticker": "AAPL"}), ("stock/stakes", {"ticker": "AAPL"}), ("stock/investors", {"ticker": "AAPL"}),
+    ("smart/investors", {}), ("politicians/recent", {"limit": "5"}), ("stock/politicians", {"ticker": "AAPL", "scan": "5"}),
+    ("market/status", {}), ("screener/table", {}), ("calendar/earnings", {"week": "2026-12-14"}),
+]
+
+
+def check_encoding():
+    """Windows reads files as cp1252 unless told otherwise, which garbles dashes and minus signs."""
+    import re as _re
+    bad = 0
+    for f in list((ROOT / "sources").glob("*.py")) + [ROOT / "app.py", ROOT / "config.py", ROOT / "tools" / "make_snapshot.py"]:
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if _re.search(r"\.(read_text|write_text)\(", line) and "encoding=" not in line:
+                print(f"FAIL encoding: {f.name}:{n} reads/writes text without encoding='utf-8'")
+                bad += 1
+    return bad
+
+
+def prepare_v2():
+    """Build the market table and the famous-investor book up front (in real use they build in the background)."""
+    from sources import market, smartmoney
+    smartmoney.INVESTORS[:] = [{"name": "Vanguard", "firm": "Vanguard Group", "search": "VANGUARD", "cik": "0000102909"}]
+    market.table(wait=True)
+    smartmoney.book(wait=True)
+
+
+def check_v2():
+    f = app.ROUTES["stock/financials"]["fn"](ticker="AAPL")
+    q = {r["end"]: r for r in f["quarterly"]}
+    assert round(q["2025-09-30"]["revenue"]) == round(200e9 * 1.08 ** 9 * 0.29), "Q4 = year minus nine months"
+    assert round(q["2025-06-30"]["operating_cash_flow"]) == round(70e9 * 1.07 ** 9 * 0.25), "cash-flow quarter from year-to-date figures"
+    assert f["ttm"][-1]["ratios"]["revenue_growth"] is not None and abs(f["ttm"][-1]["ratios"]["revenue_growth"] - 8) < 0.5, "TTM growth"
+    ov = app.ROUTES["stock/overview"]["fn"](ticker="AAPL")
+    assert ov["multiples"]["pe"] and ov["multiples"]["market_cap"], "multiples need a price"
+    assert sum(1 for b in ov["bands"] if b["enough"]) >= 5, ov["bands"]
+    assert ov["score"]["overall"] is not None and "same industry" in ov["score"]["peers"], ov["score"]["peers"]
+    assert ov["next_earnings"] == "2026-12-18", ov["next_earnings"]
+    sh = app.ROUTES["stock/shorts"]["fn"](ticker="AAPL")
+    assert sh["latest"]["label"] and len(sh["fails"]) == 11, sh.get("errors")
+    st = app.ROUTES["stock/stakes"]["fn"](ticker="AAPL")
+    assert st["holders"][0]["owner"] == "VANGUARD GROUP INC" and st["holders"][0]["percent"] == 8.4, st
+    assert st["investments"][0]["company"] == "TINY BIOTECH INC" and st["investments"][0]["percent"] == 12.5, st
+    pol = app.ROUTES["stock/politicians"]["fn"](ticker="AAPL", scan="5")
+    assert len(pol["rows"]) == 2 and pol["verdict"]["buys"] == 1, pol
+    inv = app.ROUTES["stock/investors"]["fn"](ticker="AAPL")
+    assert inv["ready"] and inv["held_by"] == 1, inv
+    cal = app.ROUTES["calendar/earnings"]["fn"](week="2026-12-14")
+    assert sum(len(v) for v in cal["days"].values()) >= 1, cal
+    scr = app.ROUTES["screener/table"]["fn"]()
+    assert scr["ready"] and len(scr["rows"]) == 23 and any(r["score"] for r in scr["rows"]), "screener"
+    ev = app.ROUTES["stock/event-text"]["fn"](url="https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/8k.htm")
+    assert "press release" in ev["paragraphs"][0], ev
+    status, ctype, body, _ = app.handle("GET", "/stock/AAPL/score", "")
+    assert status == 200 and b"core.js" in body, "page addresses serve the site"
+    status, *_ = app.handle("GET", "/nope.js", "")
+    assert status == 404
+
+
+def check_routes():
+    prepare_v2()
+    failures = check_encoding()
+    for path, params in CALLS:
+        try:
+            out = app.ROUTES[path]["fn"](**params)
+            json.dumps(out, default=str)
+            print(f"ok   {path} {params}")
+        except Exception as exc:
+            failures += 1
+            print(f"FAIL {path} {params}: {type(exc).__name__}: {exc}")
+    h = app.ROUTES["funds/holdings"]["fn"](cik="0000102909")
+    assert h["changes"]["new"] and h["changes"]["sold_out"], "13F change detection"
+    assert h["period"] == "2026-09-30" and h["prev_period"] == "2026-06-30", h["period"]
+    hist = app.ROUTES["funds/history"]["fn"](cik="0000102909")
+    assert [p["period"] for p in hist["points"]] == ["2026-03-31", "2026-06-30", "2026-09-30"], hist["points"]
+    feeds = {f["name"]: f for f in app.ROUTES["gov/feeds"]["fn"](country="IND")}
+    pib = next(f for n, f in feeds.items() if "Press Information" in n)
+    assert pib["error"] == "the site refuses automated readers" and pib["page"], pib
+    techs = app.ROUTES["money/technologies"]["fn"]()["items"]
+    assert len(techs) == 20 and all(t.get("china") and t.get("eu") for t in techs), "china/eu lines"
+    f = app.ROUTES["sec/fundamentals"]["fn"](q="AAPL")
+    assert f["health"]["score"] and len(f["years"]) == 10, "fundamentals"
+    check_v2()
+    return failures
+
+
+def check_browser(shots_dir=None):
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("Playwright not installed: browser check skipped")
+        return 0
+    from http.server import ThreadingHTTPServer
+    srv = ThreadingHTTPServer(("127.0.0.1", 8765), app.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    sys.argv.append("--quiet")
+    errors = []
+    B = "http://127.0.0.1:8765"
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+        page.on("console", lambda m: m.type == "error" and errors.append(f"console: {m.text}"))
+
+        def visit(path, name, wait=1800, act=None):
+            page.goto(B + path)
+            page.wait_for_timeout(wait)
+            if act:
+                act()
+            text = page.inner_text("main")
+            for bad in ("failed to draw", "No fixture", "Traceback", "undefined", "NaN"):
+                if bad in text:
+                    i = text.index(bad)
+                    errors.append(f"{name}: page shows '{bad}': " + text[max(0, i - 100):i + 80].replace("\n", " "))
+            if shots_dir:
+                page.screenshot(path=f"{shots_dir}/{name}.png", full_page=True)
+
+        def home_search():
+            page.fill(".hero input.q", "app"); page.wait_for_timeout(600)
+            page.keyboard.press("ArrowDown"); page.keyboard.press("Enter"); page.wait_for_timeout(2500)
+            if "/stock/AAPL" not in page.url:
+                errors.append("search did not open the stock page: " + page.url)
+            page.click("text=+ Watchlist"); page.go_back(); page.wait_for_timeout(1500)
+        visit("/", "home", act=home_search)
+        visit("/stock/AAPL", "stock-overview", 3500)
+        for tab in ("score", "financials", "holdings", "shorts", "events", "dcf"):
+            visit(f"/stock/AAPL/{tab}", f"stock-{tab}", 3000)
+        page.goto(B + "/stock/AAPL/financials"); page.wait_for_timeout(2500)
+        page.click("button:text-is('Statements')"); page.click("button:text-is('Annual')"); page.wait_for_timeout(500)
+        if "Income statement" not in page.inner_text("main"):
+            errors.append("statements view missing")
+        page.goto(B + "/stock/AAPL/dcf"); page.wait_for_timeout(2500)
+        if "Fair value today" not in page.inner_text("main") or "$" not in page.inner_text(".dcf .grid"):
+            errors.append("DCF shows no result")
+        visit("/screener", "screener", 2500)
+        page.click("text=Quality at a fair price"); page.wait_for_timeout(300)
+        visit("/compare?t=AAPL,MSFT", "compare", 3000)
+        visit("/calendar?week=2026-12-14", "calendar", 2500)
+        for tab in ("congress", "investors", "insiders"):
+            visit(f"/smart/{tab}", f"smart-{tab}", 2500)
+        visit("/portfolio?add=AAPL", "portfolio-empty", 1500, act=lambda: (page.fill("input[aria-label=Shares]", "10"), page.fill("input[aria-label='Cost per share']", "150"), page.click("button:text-is('Add')"), page.wait_for_timeout(2000)))
+        if "AAPL" not in page.inner_text("main") or "Allocation" not in page.inner_text("main"):
+            errors.append("portfolio did not add the holding")
+        if shots_dir:
+            page.screenshot(path=f"{shots_dir}/portfolio.png", full_page=True)
+        visit("/companies", "companies", 2000, act=lambda: (page.fill("main input[type=search]", "AAPL"), page.click("button[type=submit]"), page.wait_for_timeout(1500)))
+        visit("/funds", "funds", 1500, act=lambda: (page.click("text=Vanguard Group"), page.wait_for_timeout(2000)))
+        visit("/etfs", "etfs", 1500, act=lambda: (page.click("button:text-is('SPY')"), page.wait_for_timeout(1500)))
+        visit("/countries", "countries", 2500)
+        visit("/money", "money", 1500)
+        visit("/starred", "starred", 1000)
+        visit("/data", "data", 1000)
+        page.goto(B + "/#countries"); page.wait_for_timeout(1200)
+        if not page.url.endswith("/countries"):
+            errors.append("old #countries bookmark did not redirect: " + page.url)
+        page.set_viewport_size({"width": 390, "height": 844})
+        for path in ("/", "/stock/AAPL", "/stock/AAPL/score", "/screener", "/calendar?week=2026-12-14", "/countries"):
+            page.goto(B + path); page.wait_for_timeout(2500)
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            if wide > 2:
+                errors.append(f"{path} is {wide}px wider than a phone screen")
+        if shots_dir:
+            page.goto(B + "/stock/AAPL"); page.wait_for_timeout(3000)
+            page.screenshot(path=f"{shots_dir}/phone-stock.png", full_page=True)
+        b.close()
+    srv.shutdown()
+    for e in errors:
+        print("BROWSER", e)
+    return len(errors)
+
+
+if __name__ == "__main__" and "--serve" not in sys.argv:
+    shots = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else None
+    bad = check_routes() + check_browser(shots)
+    print("ALL PASSED" if not bad else f"{bad} problem(s)")
+    sys.exit(1 if bad else 0)
+
+
+def serve_forever():
+    """python3 tests/test_app.py --serve : run the app on port 8765 with fixture data (for browser tests)."""
+    from http.server import ThreadingHTTPServer
+    sys.argv.append("--quiet")
+    prepare_v2()
+    print("serving fixtures on http://127.0.0.1:8765", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", 8765), app.Handler).serve_forever()
+
+
+if "--serve" in sys.argv:
+    serve_forever()

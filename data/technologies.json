@@ -1,0 +1,549 @@
+{
+ "as_of": "2026-12-14",
+ "about": "Twenty technologies that the US, India, China and the EU are putting public money into, or have named as priorities. Emerging = early, smaller money today, but named in budgets or strategies as a future priority. Figures come from government plans and budgets; China lines come from the 15th Five-Year Plan (2026–2030), EU lines from EU budgets and acts. Items marked 'not re-checked' are older figures not yet confirmed against a 2026 source. Not ranked.",
+ "items": [
+  {
+   "id": "ai",
+   "name": "Artificial intelligence",
+   "emerging": false,
+   "what": "AI models, AI for science, and the chips and talent behind them.",
+   "us": "Genesis Mission (DOE AI-for-science platform, launched Nov 2025); AI is the first national S&T mission in the White House FY2028 R&D priorities memo (M-26-16, July 2026).",
+   "india": "IndiaAI Mission: ₹10,372 crore over five years (approved 2024) for GPUs, Indian models and startups.",
+   "others": "Gulf states (sovereign AI funds), Japan, UK.",
+   "watch": "Government GPU purchases, AI-for-science grants at DOE and NSF, sovereign AI deals.",
+   "keywords": [
+    "artificial intelligence",
+    "machine learning"
+   ],
+   "sources": [
+    {
+     "name": "White House FY2028 R&D priorities memo",
+     "url": "https://www.whitehouse.gov/wp-content/uploads/2026/07/M-26-16-Ushering-in-a-New-Golden-Age-of-American-Innovation-Fiscal-Year-2028-Administration-Research-and-Development-Budget-Priorities.pdf"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "15th Five-Year Plan launches strategic S&T initiatives in AI and backs high-performance AI chips; core digital economy target raised from 10.5% to 12.5% of GDP by 2030.",
+   "eu": "AI Continent Action Plan (April 2025) and AI gigafactories; gigafactories are to move under the proposed European Competitiveness Fund from 2028. InvestAI aimed to mobilise €200 billion incl. €20 billion for gigafactories (not re-checked for 2026)."
+  },
+  {
+   "id": "datacenters",
+   "name": "Data centres and cloud",
+   "emerging": false,
+   "what": "The buildings, power and cooling that AI runs on.",
+   "us": "Federal land and fast-track permits offered for AI data centres (AI Action Plan, July 2025).",
+   "india": "Budget 2026-27: tax holiday to 2047 for foreign cloud providers serving customers from Indian data centres (operations starting by 31 March 2031).",
+   "others": "Gulf states, Malaysia, Nordics compete on cheap power.",
+   "watch": "Power purchase deals, grid connection queues, state incentives.",
+   "keywords": [
+    "data center",
+    "cloud computing"
+   ],
+   "sources": [
+    {
+     "name": "Invest India: Budget 2026-27 highlights",
+     "url": "https://www.investindia.gov.in/team-india-blogs/indias-union-budget-fy-2026-27-key-highlights"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Plan builds a nationwide integrated compute network and continues the East-West Compute Transfer project (data centres in the power-rich west).",
+   "eu": "AI gigafactories and AI factories on EuroHPC supercomputers; data centre energy rules under the Energy Efficiency Directive (not re-checked for 2026)."
+  },
+  {
+   "id": "semis",
+   "name": "Semiconductors",
+   "emerging": false,
+   "what": "Chip fabs, chip design, packaging and the equipment and materials around them.",
+   "us": "CHIPS and Science Act: $52.7 billion; in 2025 the government converted CHIPS grants into an equity stake of about 10% in Intel. Semiconductors are a named FY2028 national mission.",
+   "india": "India Semiconductor Mission 1.0 (₹76,000 crore); ISM 2.0 announced in Budget 2026-27 with an enhanced outlay of ₹40,000 crore.",
+   "others": "Japan (Rapidus), South Korea, Taiwan.",
+   "watch": "New fab approvals, packaging (OSAT) plants, equipment export rules.",
+   "keywords": [
+    "semiconductor",
+    "microelectronics"
+   ],
+   "sources": [
+    {
+     "name": "Invest India: Budget 2026-27 highlights",
+     "url": "https://www.investindia.gov.in/team-india-blogs/indias-union-budget-fy-2026-27-key-highlights"
+    },
+    {
+     "name": "Digital India: ISM 2.0",
+     "url": "https://www.digitalindia.gov.in/press_release/budget-2026-27-announces-the-launch-of-india-semiconductor-mission-ism-2-0/"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Plan targets both mature-node and advanced-node chipmaking capacity. Big Fund III raised RMB 344 billion (about $47 billion) in 2024 (not re-checked for 2026).",
+   "eu": "Chips Act target: 20% of world chip production by 2030, with €43 billion mobilised; a Chips Act 2.0 is expected."
+  },
+  {
+   "id": "electronics",
+   "name": "Electronics manufacturing",
+   "emerging": false,
+   "what": "Phones, components (PCBs, displays, batteries, camera modules) moving out of China.",
+   "us": "Tariffs and reshoring incentives push assembly to the US, Mexico, India and Vietnam.",
+   "india": "Electronics Component Manufacturing Scheme raised to ₹40,000 crore in Budget 2026-27; smartphone PLI made India a top iPhone exporter.",
+   "others": "Vietnam, Mexico, Malaysia.",
+   "watch": "Component (not just assembly) plants in India; export numbers.",
+   "keywords": [
+    "printed circuit board",
+    "electronics manufacturing"
+   ],
+   "sources": [
+    {
+     "name": "Invest India: Budget 2026-27 highlights",
+     "url": "https://www.investindia.gov.in/team-india-blogs/indias-union-budget-fy-2026-27-key-highlights"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "New-generation IT is the first of the plan's strategic emerging industries.",
+   "eu": "Covered mainly through the Chips Act and the Net-Zero Industry Act; no separate electronics assembly fund."
+  },
+  {
+   "id": "quantum",
+   "name": "Quantum computing and sensing",
+   "emerging": true,
+   "what": "Quantum computers, quantum-secure networks, and ultra-precise sensors for navigation without GPS.",
+   "us": "National Quantum Initiative; quantum is a named FY2028 national mission (QC-ADDS) and was protected in recent budget requests.",
+   "india": "National Quantum Mission: ₹6,003 crore to 2031.",
+   "others": "UK, Japan, Australia.",
+   "watch": "DARPA's Quantum Benchmarking Initiative stages, government purchase of quantum systems, sensing for defense.",
+   "keywords": [
+    "quantum computing",
+    "quantum sensing"
+   ],
+   "sources": [
+    {
+     "name": "White House FY2028 R&D priorities memo",
+     "url": "https://www.whitehouse.gov/wp-content/uploads/2026/07/M-26-16-Ushering-in-a-New-Golden-Age-of-American-Innovation-Fiscal-Year-2028-Administration-Research-and-Development-Budget-Priorities.pdf"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    },
+    {
+     "name": "Euronews: EU Quantum Act, 25 Nov 2026",
+     "url": "https://www.euronews.com/2026/11/25/eu-unveils-50-billion-quantum-industry-investment-plans"
+    },
+    {
+     "name": "PostQuantum: China quantum plan",
+     "url": "https://postquantum.com/china-quantum-ambition/china-15th-five-year-plan-quantum/"
+    }
+   ],
+   "china": "Named a 'future industry'. Plan aims for fault-tolerant general-purpose quantum computers and a space-ground quantum communication network. EU estimates China's public quantum spend at €13.6 billion a year.",
+   "eu": "Quantum Act (25 Nov 2026): a Sovereign Tech Equity Fund aims to drive up to €50 billion, mostly private. EU public quantum spend is about €8.6 billion a year (vs US €5.3 billion)."
+  },
+  {
+   "id": "fusion",
+   "name": "Fusion energy",
+   "emerging": true,
+   "what": "Power plants that fuse atoms like the sun. Private startups now lead.",
+   "us": "Named FY2028 national mission. ARPA-E committed $135 million over 18 months in April 2026, its largest fusion investment ever; DOE fusion science budget about $805 million (FY2027 request proposed $755 million).",
+   "india": "Research through ITER membership and the Institute for Plasma Research.",
+   "others": "UK (STEP), Japan.",
+   "watch": "Milestone payments to private fusion firms; first net-energy demonstrations.",
+   "keywords": [
+    "fusion energy",
+    "fusion"
+   ],
+   "sources": [
+    {
+     "name": "Axios, 8 April 2026",
+     "url": "https://www.axios.com/2026/04/08/fusion-power-energy-federal-support-increase"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Named a 'future industry' with hydrogen. Plan aims for deuterium-tritium burning plasma experiments. State-owned China Fusion Energy Co. was set up in 2025 (not re-checked for 2026).",
+   "eu": "Funds ITER (France) and EUROfusion research; Euratom research budget (not re-checked for 2026)."
+  },
+  {
+   "id": "nuclear",
+   "name": "Advanced nuclear (small modular and micro reactors)",
+   "emerging": false,
+   "what": "Smaller, factory-built reactors for grids, data centres and military bases; plus uranium fuel supply.",
+   "us": "May 2025 executive orders aim to quadruple US nuclear power by 2050 and fast-track reactor licensing; DOE reactor pilot program; fuel (HALEU) supply contracts.",
+   "india": "Nuclear Energy Mission with ₹20,000 crore for small modular reactors (Budget 2025-26), a 100 GW nuclear target for 2047, and a December 2025 law opening nuclear power to private companies.",
+   "others": "Canada, UK, France, Poland, Japan restarting reactors.",
+   "watch": "First SMR construction licences, tech-company power deals, uranium enrichment build-out.",
+   "keywords": [
+    "small modular reactor",
+    "microreactor",
+    "nuclear fuel"
+   ],
+   "sources": [
+    {
+     "name": "DOE FY2027 budget overview (House Science)",
+     "url": "https://republicans-science.house.gov/_cache/files/5/c/5c84f9c2-8469-48d3-9b0e-939eb74c721b/D5118DAE740B9C5794A9B3870D5054729B0D9810B31788CA59E03FFBC6370823.an-overview-of-the-department-of-energy-s-fiscal-year-2027-budget-request-charter.pdf"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Plan targets about 110 GW of operating nuclear capacity by 2030 and a small pressurised water reactor demonstration.",
+   "eu": "European SMR Industrial Alliance; nuclear counts as strategic under the Net-Zero Industry Act (not re-checked for 2026). France, Poland and Czechia lead new builds."
+  },
+  {
+   "id": "minerals",
+   "name": "Critical minerals and rare earths",
+   "emerging": false,
+   "what": "Lithium, rare-earth magnets, gallium, graphite and the refining that China dominates.",
+   "us": "Government now takes equity stakes: Defense Department in MP Materials (2025, rare-earth magnets), plus stakes in lithium and copper projects; price floors and offtake deals.",
+   "india": "National Critical Mineral Mission (₹16,300 crore plus ₹18,000 crore from state companies); Budget 2026-27 adds rare-earth corridors in Odisha, Kerala, Andhra Pradesh and Tamil Nadu.",
+   "others": "Australia, Japan, Saudi Arabia.",
+   "watch": "New government equity deals, China export controls, magnet plants outside China.",
+   "keywords": [
+    "rare earth",
+    "critical minerals",
+    "lithium"
+   ],
+   "sources": [
+    {
+     "name": "Invest India: Budget 2026-27 highlights",
+     "url": "https://www.investindia.gov.in/team-india-blogs/indias-union-budget-fy-2026-27-key-highlights"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Plan secures rare earths, rare metals and strategic mineral resources. Rare-earth export controls widened in 2025 (not re-checked for 2026).",
+   "eu": "Critical Raw Materials Act: targets 10% extraction, 40% processing and 25% recycling of EU needs by 2030, with selected strategic projects (not re-checked for 2026)."
+  },
+  {
+   "id": "grid",
+   "name": "Power grid and electrical equipment",
+   "emerging": false,
+   "what": "Transmission lines, transformers, switchgear and grid software. AI data centres made this a bottleneck.",
+   "us": "DOE Grid Resilience and Innovation Partnerships ($10.5 billion from the 2021 infrastructure law); permitting reform push.",
+   "india": "Green Energy Corridors and record transmission tendering for 500 GW of renewables by 2030.",
+   "others": "",
+   "watch": "Transformer lead times, utility capex plans, interconnection queue reforms.",
+   "keywords": [
+    "transmission line",
+    "transformer",
+    "grid resilience"
+   ],
+   "sources": [
+    {
+     "name": "DOE Grid Deployment Office",
+     "url": "https://www.energy.gov/gdo/grid-deployment-office"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Plan builds a 'new power system' and smart grid, with more than 420 GW of west-to-east power transmission.",
+   "eu": "EU Grid Action Plan and the Connecting Europe Facility for cross-border lines (not re-checked for 2026)."
+  },
+  {
+   "id": "storage",
+   "name": "Batteries and energy storage",
+   "emerging": false,
+   "what": "Grid batteries, EV batteries and new chemistries (sodium-ion, solid-state).",
+   "us": "Manufacturing tax credit kept in the 2025 budget law but with strict limits on Chinese content; Defense and DOE fund domestic supply.",
+   "india": "₹18,100 crore battery-cell PLI and viability-gap funding for grid batteries.",
+   "others": "Korea, Japan subsidise.",
+   "watch": "Grid-battery tenders, sodium-ion plants, Chinese-content rules.",
+   "keywords": [
+    "battery energy storage",
+    "lithium-ion battery"
+   ],
+   "sources": [
+    {
+     "name": "Ministry of Heavy Industries: ACC PLI",
+     "url": "https://heavyindustries.gov.in/"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Plan adds new types of energy storage and about 100 GW of new pumped hydro; non-fossil energy to reach 25% of consumption (from 21.7%).",
+   "eu": "Battery Booster package and European Battery Alliance (not re-checked for 2026)."
+  },
+  {
+   "id": "geothermal",
+   "name": "Next-generation geothermal",
+   "emerging": true,
+   "what": "Drilling techniques from oil and gas used to make always-on clean power almost anywhere.",
+   "us": "Rare bipartisan support: geothermal kept its tax credits in the 2025 budget law while wind and solar credits were cut; DOE Enhanced Geothermal Shot.",
+   "india": "Early exploration only; a national geothermal policy was released in 2025.",
+   "others": "Iceland, Kenya, Indonesia, Germany.",
+   "watch": "Power deals with tech companies, drilling-cost milestones, federal land leases.",
+   "keywords": [
+    "geothermal"
+   ],
+   "sources": [
+    {
+     "name": "DOE Geothermal Technologies Office",
+     "url": "https://www.energy.gov/eere/geothermal/geothermal-energy-us-department-energy"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Not named in the plan text we checked.",
+   "eu": "Geothermal named in EU heat and renewables plans; no large dedicated fund found."
+  },
+  {
+   "id": "hydrogen",
+   "name": "Green hydrogen and carbon capture",
+   "emerging": true,
+   "what": "Clean fuels for steel, fertiliser and shipping, and capturing CO2 from factories.",
+   "us": "Diverging: the hydrogen production credit ends for projects starting after 2027, while the carbon-capture credit (45Q) survived.",
+   "india": "National Green Hydrogen Mission (₹19,744 crore) and a new ₹20,000 crore carbon capture programme over five years (Budget 2026-27).",
+   "others": "Japan, Gulf states, Australia.",
+   "watch": "India's green ammonia export deals; steelmakers' switch.",
+   "keywords": [
+    "hydrogen",
+    "carbon capture"
+   ],
+   "sources": [
+    {
+     "name": "Invest India: Budget 2026-27 highlights",
+     "url": "https://www.investindia.gov.in/team-india-blogs/indias-union-budget-fy-2026-27-key-highlights"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Plan backs green hydrogen, green ammonia and green methanol; hydrogen is a named 'future industry'. Carbon capture not named in the text we checked.",
+   "eu": "European Hydrogen Bank auctions fund green hydrogen output; Innovation Fund backs carbon capture (not re-checked for 2026)."
+  },
+  {
+   "id": "missiledefense",
+   "name": "Missile defence and hypersonics",
+   "emerging": false,
+   "what": "Space-based sensors and interceptors, hypersonic missiles and the defences against them.",
+   "us": "Golden Dome missile shield, estimated by the administration at $175 billion; $25 billion down payment in the 2025 budget law.",
+   "india": "Defence capex rising, with a push for home-built air defence after 2025 conflict lessons.",
+   "others": "Israel, Japan.",
+   "watch": "Golden Dome contract awards, space interceptor demonstrations.",
+   "keywords": [
+    "missile defense",
+    "hypersonic"
+   ],
+   "sources": [
+    {
+     "name": "USAspending: search defense awards",
+     "url": "https://www.usaspending.gov/search"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "No public plan line found; defence spending is not itemised in the Five-Year Plan.",
+   "eu": "Readiness 2030 flagship 'European Air Shield'; SAFE offers €150 billion in defence loans. 2026 EU budget: €1.99 billion for defence."
+  },
+  {
+   "id": "drones",
+   "name": "Drones and counter-drone systems",
+   "emerging": true,
+   "what": "Cheap, mass-produced drones for military, delivery and inspection, and systems to stop them.",
+   "us": "June 2025 executive orders to unleash US drone dominance and secure airspace; Pentagon told to buy drones in bulk like ammunition.",
+   "india": "Drone PLI scheme and armed forces drone orders accelerated after 2025.",
+   "others": "Ukraine's drone industry, Taiwan, Turkey.",
+   "watch": "Large Pentagon drone orders, counter-drone contracts, FAA beyond-visual-line-of-sight rule.",
+   "keywords": [
+    "unmanned aircraft",
+    "counter-UAS",
+    "drone"
+   ],
+   "sources": [
+    {
+     "name": "Federal Register: executive orders",
+     "url": "https://www.federalregister.gov/presidential-documents/executive-orders"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Plan builds the 'low-altitude economy', including large-payload fixed-wing drones.",
+   "eu": "Readiness 2030 flagship 'European Drone Defence Initiative', funded through SAFE loans."
+  },
+  {
+   "id": "space",
+   "name": "Space and satellite connectivity",
+   "emerging": false,
+   "what": "Launch, satellite internet, phones that talk to satellites, and Earth imaging.",
+   "us": "Space is a named FY2028 national mission; Space Force and NASA buy launch and data commercially; spectrum auctions restarted.",
+   "india": "₹1,000 crore venture fund for space startups (IN-SPACe), private launch companies, Gaganyaan crewed flight programme.",
+   "others": "Japan.",
+   "watch": "Defence satellite contracts, direct-to-phone satellite services, launch cadence.",
+   "keywords": [
+    "satellite",
+    "space launch"
+   ],
+   "sources": [
+    {
+     "name": "IN-SPACe",
+     "url": "https://www.inspace.gov.in/"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Aerospace is a strategic emerging industry; plan backs reusable launch and low-Earth-orbit satellite internet.",
+   "eu": "IRIS² secure satellite network (€10.6 billion (not re-checked for 2026)); 'European Space Shield' flagship; 2026 EU budget: €2.33 billion for space."
+  },
+  {
+   "id": "robotics",
+   "name": "Robotics and humanoids",
+   "emerging": true,
+   "what": "Factory, warehouse and general-purpose humanoid robots driven by AI.",
+   "us": "Robotics is a named FY2028 national S&T mission in the White House R&D priorities memo.",
+   "india": "Covered under IndiaAI and manufacturing schemes; no dedicated robotics budget yet.",
+   "others": "Japan, Korea.",
+   "watch": "A US robotics strategy or executive order, China humanoid output, factory pilots.",
+   "keywords": [
+    "robotics",
+    "autonomous systems"
+   ],
+   "sources": [
+    {
+     "name": "White House FY2028 R&D priorities memo",
+     "url": "https://www.whitehouse.gov/wp-content/uploads/2026/07/M-26-16-Ushering-in-a-New-Golden-Age-of-American-Innovation-Fiscal-Year-2028-Administration-Research-and-Development-Budget-Priorities.pdf"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Robotics is a strategic emerging industry and embodied AI a 'future industry'; plan backs humanoid robots and embodied-AI training grounds.",
+   "eu": "Funded through AI and Horizon Europe research calls; no dedicated humanoid fund found."
+  },
+  {
+   "id": "biotech",
+   "name": "Biotech and biomanufacturing",
+   "emerging": true,
+   "what": "Making drugs, chemicals and materials with biology; biosimilars; clinical trials.",
+   "us": "National Security Commission on Emerging Biotechnology (April 2025) urged $15 billion over five years; drug reshoring under tariff pressure.",
+   "india": "Biopharma SHAKTI: ₹10,000 crore over five years and 1,000 accredited clinical-trial sites (Budget 2026-27); BioE3 policy.",
+   "others": "UK.",
+   "watch": "New US drug plants, India's biosimilar approvals, biomanufacturing grants.",
+   "keywords": [
+    "biomanufacturing",
+    "biotechnology"
+   ],
+   "sources": [
+    {
+     "name": "Invest India: Budget 2026-27 highlights",
+     "url": "https://www.investindia.gov.in/team-india-blogs/indias-union-budget-fy-2026-27-key-highlights"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Biomedicine is a strategic emerging industry and biomanufacturing a 'future industry' (enzymes, intelligent fermentation). Brain-computer interfaces also named.",
+   "eu": "Biotech Act proposed; the proposed European Competitiveness Fund has a €22.5 billion health and bio-economy envelope."
+  },
+  {
+   "id": "shipbuilding",
+   "name": "Shipbuilding and maritime",
+   "emerging": true,
+   "what": "Commercial and naval shipyards, containers and ports, an industry China now dominates.",
+   "us": "April 2025 executive order to restore maritime dominance; port fees on Chinese-built ships; navy shipyard investment.",
+   "india": "₹69,725 crore shipbuilding package (2025) and a ₹10,000 crore container manufacturing scheme (Budget 2026-27).",
+   "others": "South Korea and Japan partnering with the US.",
+   "watch": "Korean investment in US yards, Indian shipyard orders.",
+   "keywords": [
+    "shipbuilding",
+    "shipyard"
+   ],
+   "sources": [
+    {
+     "name": "Invest India: Budget 2026-27 highlights",
+     "url": "https://www.investindia.gov.in/team-india-blogs/indias-union-budget-fy-2026-27-key-highlights"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    }
+   ],
+   "china": "Plan backs high-end shipbuilding and marine engineering equipment, including large cruise ships.",
+   "eu": "No dedicated shipbuilding fund found; maritime falls under defence and industrial plans."
+  },
+  {
+   "id": "pqc",
+   "name": "Cybersecurity and post-quantum encryption",
+   "emerging": true,
+   "what": "Replacing today's encryption before quantum computers can break it, plus defence of critical systems.",
+   "us": "NIST published post-quantum standards in 2024; NSA requires national-security systems to switch through the early 2030s, forcing big upgrade spending.",
+   "india": "CERT-In rules and quantum-safe networks under the National Quantum Mission.",
+   "others": "UK migration roadmap to 2035.",
+   "watch": "Federal migration deadlines and contracts, bank upgrade programmes.",
+   "keywords": [
+    "post-quantum cryptography",
+    "cybersecurity"
+   ],
+   "sources": [
+    {
+     "name": "NIST post-quantum cryptography",
+     "url": "https://csrc.nist.gov/projects/post-quantum-cryptography"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    },
+    {
+     "name": "Euronews: EU Quantum Act, 25 Nov 2026",
+     "url": "https://www.euronews.com/2026/11/25/eu-unveils-50-billion-quantum-industry-investment-plans"
+    }
+   ],
+   "china": "Plan aims to make China a 'cyber powerhouse' with data security protection platforms.",
+   "eu": "Quantum Act sets the move to post-quantum encryption by 2030 for high-risk systems and 2035 for the rest."
+  },
+  {
+   "id": "digitalmoney",
+   "name": "Stablecoins and digital money",
+   "emerging": true,
+   "what": "Dollar stablecoins, tokenised funds and central-bank digital currencies.",
+   "us": "GENIUS Act (July 2025) created the first federal rules for stablecoins; a Strategic Bitcoin Reserve was set up by executive order (March 2025).",
+   "india": "RBI e-rupee pilots; UPI expanding abroad.",
+   "others": "Hong Kong, Singapore, UAE.",
+   "watch": "Bank-issued stablecoins, tokenised Treasury funds, cross-border UPI links.",
+   "keywords": [
+    "blockchain",
+    "digital assets"
+   ],
+   "sources": [
+    {
+     "name": "Congress.gov: GENIUS Act",
+     "url": "https://www.congress.gov/"
+    },
+    {
+     "name": "China 15th Five-Year Plan (CSET translation)",
+     "url": "https://cset.georgetown.edu/wp-content/uploads/t0674_15th_five_year_plan_EN.pdf"
+    },
+    {
+     "name": "15th Five-Year Plan (overview)",
+     "url": "https://en.wikipedia.org/wiki/15th_Five-Year_Plan"
+    }
+   ],
+   "china": "Plan text we checked does not name the digital yuan; China is building its own cross-border RMB payment system.",
+   "eu": "MiCA rules for crypto and stablecoins are in force; the digital euro is in preparation (not re-checked for 2026)."
+  }
+ ]
+}

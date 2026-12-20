@@ -1,0 +1,86 @@
+{
+  "US": {
+    "fred": [
+      {"id": "UNRATE", "label": "Unemployment rate", "unit": "%", "group": "Jobs", "rule": {"dir": "low", "good": 4.5, "bad": 6}},
+      {"id": "PAYEMS", "label": "Jobs added last month", "unit": "k", "transform": "diff", "group": "Jobs", "rule": {"dir": "high", "good": 100, "bad": 0}},
+      {"id": "ICSA", "label": "Weekly new jobless claims", "unit": "", "group": "Jobs", "rule": {"dir": "low", "good": 250000, "bad": 325000}},
+      {"id": "SAHMREALTIME", "label": "Sahm recession indicator", "unit": "pts", "group": "Jobs", "rule": {"dir": "low", "good": 0.3, "bad": 0.5}, "help": "Reaching 0.5 has signalled the start of every US recession since 1970."},
+      {"id": "CPIAUCSL", "label": "Inflation (CPI, yearly)", "unit": "%", "transform": "yoy", "group": "Prices", "rule": {"dir": "band", "good": [1.5, 2.8], "bad": [0, 4]}},
+      {"id": "CPILFESL", "label": "Core inflation (no food/energy)", "unit": "%", "transform": "yoy", "group": "Prices", "rule": {"dir": "band", "good": [1.5, 2.8], "bad": [0, 4]}},
+      {"id": "A191RL1Q225SBEA", "label": "Real GDP growth (annualised)", "unit": "%", "group": "Growth", "rule": {"dir": "high", "good": 2, "bad": 0}},
+      {"id": "INDPRO", "label": "Industrial production (yearly)", "unit": "%", "transform": "yoy", "group": "Growth", "rule": {"dir": "high", "good": 1, "bad": -2}},
+      {"id": "RSAFS", "label": "Retail sales (yearly)", "unit": "%", "transform": "yoy", "group": "Growth", "rule": {"dir": "high", "good": 3, "bad": 0}},
+      {"id": "UMCSENT", "label": "Consumer sentiment", "unit": "", "group": "Growth", "rule": {"dir": "high", "good": 80, "bad": 60}},
+      {"id": "HOUST", "label": "Housing starts (thousands, annual rate)", "unit": "k", "group": "Growth"},
+      {"id": "DFEDTARU", "label": "Fed funds rate (upper target)", "unit": "%", "group": "Rates & money"},
+      {"id": "DGS10", "label": "10-year Treasury yield", "unit": "%", "group": "Rates & money"},
+      {"id": "T10Y2Y", "label": "Yield curve (10y minus 2y)", "unit": "pts", "group": "Rates & money", "rule": {"dir": "high", "good": 0.25, "bad": 0}, "help": "Below zero (inverted) has come before most US recessions."},
+      {"id": "MORTGAGE30US", "label": "30-year mortgage rate", "unit": "%", "group": "Rates & money"},
+      {"id": "BAMLH0A0HYM2", "label": "Junk-bond spread (credit stress)", "unit": "pts", "group": "Rates & money", "rule": {"dir": "low", "good": 4, "bad": 6}},
+      {"id": "M2SL", "label": "Money supply M2 (yearly)", "unit": "%", "transform": "yoy", "group": "Rates & money"},
+      {"id": "GFDEGDQ188S", "label": "Federal debt (% of GDP)", "unit": "%", "group": "Government", "rule": {"dir": "low", "good": 90, "bad": 120}},
+      {"id": "FYFSD", "label": "Federal surplus / deficit ($m, fiscal year)", "unit": "$m", "group": "Government"}
+    ]
+  },
+  "world_bank": [
+    {"id": "NY.GDP.MKTP.KD.ZG", "label": "GDP growth", "unit": "%", "rule": {"dir": "high", "good": 2.5, "bad": 0}},
+    {"id": "FP.CPI.TOTL.ZG", "label": "Inflation", "unit": "%", "rule": {"dir": "band", "good": [1, 4], "bad": [-1, 7]}},
+    {"id": "SL.UEM.TOTL.ZS", "label": "Unemployment (ILO estimate)", "unit": "%", "rule": {"dir": "low", "good": 5, "bad": 9}},
+    {"id": "NY.GDP.MKTP.CD", "label": "GDP (current US$)", "unit": "$"},
+    {"id": "BX.KLT.DINV.WD.GD.ZS", "label": "Foreign direct investment in (% GDP)", "unit": "%", "rule": {"dir": "high", "good": 2, "bad": 0.5}},
+    {"id": "NE.GDI.TOTL.ZS", "label": "Investment (gross capital formation, % GDP)", "unit": "%", "rule": {"dir": "high", "good": 25, "bad": 18}},
+    {"id": "GB.XPD.RSDV.GD.ZS", "label": "R&D spending (% GDP)", "unit": "%", "rule": {"dir": "high", "good": 2, "bad": 0.7}},
+    {"id": "TX.VAL.TECH.MF.ZS", "label": "High-tech exports (% of manufactured exports)", "unit": "%"},
+    {"id": "MS.MIL.XPND.GD.ZS", "label": "Military spending (% GDP)", "unit": "%"},
+    {"id": "SP.POP.GROW", "label": "Population growth", "unit": "%"}
+  ],
+  "imf": [
+    {"id": "NGDP_RPCH", "label": "Real GDP growth", "unit": "%", "rule": {"dir": "high", "good": 2.5, "bad": 0.5}},
+    {"id": "PCPIPCH", "label": "Inflation", "unit": "%", "rule": {"dir": "band", "good": [1, 4], "bad": [-1, 7]}},
+    {"id": "LUR", "label": "Unemployment rate", "unit": "%", "rule": {"dir": "low", "good": 5, "bad": 9}},
+    {"id": "GGXWDG_NGDP", "label": "Government debt (% GDP)", "unit": "%", "rule": {"dir": "low", "good": 60, "bad": 100}},
+    {"id": "GGXCNL_NGDP", "label": "Government budget balance (% GDP)", "unit": "%", "rule": {"dir": "high", "good": -3, "bad": -6}},
+    {"id": "BCA_NGDPD", "label": "Current account (% GDP)", "unit": "%", "rule": {"dir": "high", "good": -2, "bad": -5}},
+    {"id": "NGDPDPC", "label": "GDP per person (US$)", "unit": "$"},
+    {"id": "PPPSH", "label": "Share of world economy (PPP)", "unit": "%"}
+  ],
+  "profiles": {
+    "USA": {
+      "name": "United States",
+      "sources": [
+        {"name": "FRED (St. Louis Fed)", "what": "800,000+ US series: jobs, prices, rates, money. Used live here.", "url": "https://fred.stlouisfed.org/"},
+        {"name": "Bureau of Labor Statistics", "what": "Jobs report, CPI inflation, wages", "url": "https://www.bls.gov/"},
+        {"name": "Bureau of Economic Analysis", "what": "GDP, personal income and spending", "url": "https://www.bea.gov/"},
+        {"name": "Federal Reserve", "what": "Rate decisions, projections (dot plot), Beige Book", "url": "https://www.federalreserve.gov/monetarypolicy.htm"},
+        {"name": "Federal Register", "what": "Executive orders, new rules and proposed rules. Used live here.", "url": "https://www.federalregister.gov/"},
+        {"name": "USAspending.gov", "what": "Every federal contract and grant. Used live here.", "url": "https://www.usaspending.gov/"},
+        {"name": "Grants.gov", "what": "Upcoming and open federal funding opportunities. Used live here.", "url": "https://www.grants.gov/"},
+        {"name": "Congress.gov", "what": "Bills and their status (free API key)", "url": "https://www.congress.gov/"},
+        {"name": "Treasury Fiscal Data", "what": "Daily debt, deficit, tax receipts", "url": "https://fiscaldata.treasury.gov/"},
+        {"name": "CBO", "what": "Independent 10-year budget and economic forecasts", "url": "https://www.cbo.gov/"}
+      ]
+    },
+    "IND": {
+      "name": "India",
+      "sources": [
+        {"name": "RBI Database on Indian Economy (DBIE)", "what": "Repo rate, credit growth, forex reserves, money supply", "url": "https://data.rbi.org.in/"},
+        {"name": "MoSPI / eSankhyiki", "what": "GDP, CPI inflation, industrial production (IIP), jobs survey (PLFS)", "url": "https://esankhyiki.mospi.gov.in/"},
+        {"name": "data.gov.in (Open Government Data)", "what": "Thousands of government datasets; free API key", "url": "https://data.gov.in/"},
+        {"name": "Union Budget", "what": "Where the central government is putting money each year", "url": "https://www.indiabudget.gov.in/"},
+        {"name": "Press Information Bureau", "what": "Cabinet decisions and scheme announcements. Feed used here.", "url": "https://pib.gov.in/"},
+        {"name": "DPIIT", "what": "Foreign direct investment by sector and state", "url": "https://dpiit.gov.in/"},
+        {"name": "NSE / BSE", "what": "Listed company filings and bulk/block deals", "url": "https://www.nseindia.com/"},
+        {"name": "SEBI", "what": "Market regulator: IPO prospectuses (DRHP), FPI flows", "url": "https://www.sebi.gov.in/"}
+      ]
+    },
+    "_ANY": {
+      "sources": [
+        {"name": "IMF World Economic Outlook", "what": "Growth, inflation, debt for every country with 5-year forecasts. Used live here.", "url": "https://www.imf.org/external/datamapper/"},
+        {"name": "World Bank Open Data", "what": "1,400+ indicators for every country since 1960. Used live here.", "url": "https://data.worldbank.org/"},
+        {"name": "OECD Data Explorer", "what": "Leading indicators and detailed stats for 38 richer economies", "url": "https://data-explorer.oecd.org/"},
+        {"name": "UN Comtrade", "what": "Who trades what with whom", "url": "https://comtradeplus.un.org/"},
+        {"name": "BIS", "what": "Central bank policy rates and credit for 60+ countries", "url": "https://data.bis.org/"}
+      ]
+    }
+  }
+}

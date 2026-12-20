@@ -1,0 +1,108 @@
+/* Screener: every listed US company in the market table, filtered and sorted in the browser (no 50-row cap). */
+(function () {
+  const { h, fmt, api, page, rating } = Gains;
+  const KEY = 'gains.screener';
+  const F = {  // field: [label, kind]   kind: % percent, x multiple, $ money, s score, t text
+    ticker: ['Ticker', 't'], name: ['Company', 't'], industry: ['Industry', 't'], price: ['Price', 'p'], market_cap: ['Market cap', '$'],
+    score: ['Overall score', 's'], score_valuation: ['Valuation score', 's'], score_growth: ['Growth score', 's'], score_profitability: ['Profitability score', 's'],
+    score_management: ['Management score', 's'], score_health: ['Health score', 's'], score_dividends: ['Dividend score', 's'],
+    pe: ['P/E', 'x'], pfcf: ['P/FCF', 'x'], pocf: ['P/OCF', 'x'], ps: ['P/S', 'x'], pb: ['P/B', 'x'], ev_ebitda: ['EV/EBITDA', 'x'],
+    fcf_yield: ['FCF yield', '%'], dividend_yield: ['Dividend yield', '%'], shareholder_yield: ['Shareholder yield', '%'],
+    revenue: ['Revenue', '$'], net_income: ['Net income', '$'], fcf: ['Free cash flow', '$'],
+    gross_margin: ['Gross margin', '%'], operating_margin: ['Operating margin', '%'], net_margin: ['Net margin', '%'], fcf_margin: ['FCF margin', '%'],
+    roe: ['ROE', '%'], roic: ['ROIC', '%'], revenue_growth: ['Revenue growth', '%'], eps_growth: ['EPS growth', '%'], fcf_growth: ['FCF growth', '%'],
+    debt_to_equity: ['Debt / equity', 'x'], current_ratio: ['Current ratio', 'x'], interest_coverage: ['Interest coverage', 'x'],
+    payout_ratio: ['Payout ratio', '%'], sbc_to_revenue: ['Stock pay / revenue', '%'], next_earnings: ['Next earnings (est.)', 'd'],
+  };
+  const DEFAULT_COLS = ['ticker', 'name', 'market_cap', 'score', 'score_valuation', 'score_growth', 'pe', 'pfcf', 'pocf', 'net_margin', 'fcf_margin'];
+  const PRESETS = {
+    'Quality at a fair price': [['score', 3.5, null], ['score_valuation', 2.5, null], ['market_cap', 2e9, null]],
+    'Cash machines': [['fcf_margin', 20, null], ['roic', 15, null], ['debt_to_equity', null, 1]],
+    'Fast growers': [['revenue_growth', 20, null], ['score_growth', 4, null], ['gross_margin', 40, null]],
+    'Dividend payers': [['dividend_yield', 2.5, null], ['payout_ratio', null, 75], ['score_health', 3, null]],
+    'Cheap on cash flow': [['pfcf', 0.01, 12], ['fcf_growth', 0, null]],
+  };
+  const fmtv = (k, v) => {
+    if (v == null || v === '') return '—';
+    const kind = (F[k] || [])[1];
+    return kind === '%' ? fmt.pct(v, 1) : kind === 'x' ? fmt.num(v, 1) + '×' : kind === '$' ? fmt.usd(v) : kind === 'p' ? '$' + fmt.num(v, 2) : kind === 'd' ? fmt.date(v) : kind === 's' ? fmt.num(v, 1) : String(v);
+  };
+  const saved = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch { return {}; } };
+  const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { } };
+
+  page({
+    path: '/screener', title: 'Screener',
+    render(root) {
+      root.append(h('h1', {}, 'Screener'), h('p', { class: 'lede' }, 'Filter every listed US company by value, quality, growth and score. Scores compare each company with its industry peers.'));
+      const box = h('div', { class: 'spin' }, 'Loading the market table…');
+      root.append(box);
+      const tryLoad = () => api('screener/table').then(d => {
+        if (!d.ready) {
+          box.textContent = d.building ? `Preparing the market table the first time (${d.progress || 'starting'}). This takes 5 to 15 minutes; the page refreshes itself.` : (d.error ? `The market table could not be built: ${d.error}` : 'The market table is not ready yet.');
+          setTimeout(() => document.body.contains(box) && tryLoad(), 15000); return;
+        }
+        box.replaceWith(screener(d));
+      }).catch(e => { box.replaceWith(h('div', { class: e.snapshot ? 'empty' : 'err' }, e.snapshot ? 'The screener needs live data.' : e.message)); });
+      tryLoad();
+    },
+  });
+
+  function screener(d) {
+    const st = Object.assign({ filters: [['score', 3.5, null], ['market_cap', 1e9, null]], cols: DEFAULT_COLS, sort: [['score', -1]], industry: '', q: '' }, saved());
+    const out = h('div'), filtersBox = h('div', { class: 'filters' }), results = h('div');
+    const industries = [...new Set(d.rows.map(r => r.industry).filter(Boolean))].sort();
+    const indSel = h('select', { 'aria-label': 'Industry' }, h('option', { value: '' }, 'All industries'), industries.map(i => h('option', { value: i, selected: i === st.industry }, i)));
+    indSel.addEventListener('change', () => { st.industry = indSel.value; run(); });
+    const q = h('input', { type: 'search', placeholder: 'Name or ticker contains…', value: st.q, 'aria-label': 'Filter by name' });
+    q.addEventListener('input', () => { st.q = q.value; run(); });
+    const numFields = Object.keys(F).filter(k => !['t', 'd'].includes(F[k][1]));
+    const drawFilters = () => {
+      filtersBox.replaceChildren(...st.filters.map((f, i) => {
+        const sel = h('select', { 'aria-label': 'Metric' }, numFields.map(k => h('option', { value: k, selected: k === f[0] }, F[k][0])));
+        const mn = h('input', { type: 'number', step: 'any', placeholder: 'min', value: f[1] ?? '', 'aria-label': 'Minimum' });
+        const mx = h('input', { type: 'number', step: 'any', placeholder: 'max', value: f[2] ?? '', 'aria-label': 'Maximum' });
+        sel.addEventListener('change', () => { f[0] = sel.value; run(); });
+        mn.addEventListener('input', () => { f[1] = mn.value === '' ? null : +mn.value; run(); });
+        mx.addEventListener('input', () => { f[2] = mx.value === '' ? null : +mx.value; run(); });
+        return h('div', { class: 'frow' }, sel, mn, mx, h('button', { class: 'btn sm', type: 'button', 'aria-label': 'Remove filter', on: { click: () => { st.filters.splice(i, 1); drawFilters(); run(); } } }, '✕'));
+      }), h('div', { class: 'row' },
+        h('button', { class: 'btn sm', type: 'button', on: { click: () => { st.filters.push(['pe', null, null]); drawFilters(); } } }, '+ Add filter'),
+        h('span', { class: 'small muted' }, 'Presets:'),
+        Object.entries(PRESETS).map(([name, fl]) => h('button', { class: 'btn sm', type: 'button', on: { click: () => { st.filters = fl.map(x => x.slice()); drawFilters(); run(); } } }, name))));
+    };
+    const colPick = h('details', {}, h('summary', {}, 'Columns'), h('div', { class: 'colpick' }, Object.keys(F).map(k => {
+      const c = h('input', { type: 'checkbox', checked: st.cols.includes(k) });
+      c.addEventListener('change', () => { st.cols = c.checked ? [...st.cols, k] : st.cols.filter(x => x !== k); run(); });
+      return h('label', {}, c, ' ', F[k][0]);
+    })));
+    let shown = 100;
+    const run = () => {
+      save({ filters: st.filters, cols: st.cols, sort: st.sort, industry: st.industry, q: st.q });
+      const qq = st.q.trim().toUpperCase();
+      let rows = d.rows.filter(r => (!st.industry || r.industry === st.industry) && (!qq || (r.ticker || '').toUpperCase().includes(qq) || (r.name || '').toUpperCase().includes(qq))
+        && st.filters.every(([k, mn, mx]) => (mn == null || (r[k] != null && r[k] >= mn)) && (mx == null || (r[k] != null && r[k] <= mx))));
+      rows.sort((a, b) => { for (const [k, dir] of st.sort) { const av = a[k], bv = b[k]; if (av == bv) continue; if (av == null) return 1; if (bv == null) return -1; return (av > bv ? 1 : -1) * dir; } return 0; });
+      const total = rows.length;
+      rows = rows.slice(0, shown);
+      const th = k => {
+        const s = st.sort.findIndex(([x]) => x === k);
+        return h('th', { class: ['t', 'd'].includes(F[k][1]) ? '' : 'n', 'aria-sort': s === 0 ? (st.sort[0][1] > 0 ? 'ascending' : 'descending') : null },
+          h('button', { class: 'sortbtn', type: 'button', title: 'Click to sort. Shift-click to add a second sort.', on: { click: e => {
+            const i = st.sort.findIndex(([x]) => x === k);
+            if (e.shiftKey) { if (i >= 0) st.sort[i][1] *= -1; else st.sort.push([k, -1]); }
+            else st.sort = [[k, i === 0 ? -st.sort[0][1] : (F[k][1] === 't' ? 1 : -1)]];
+            run();
+          } } }, F[k][0], s >= 0 ? (st.sort[s][1] > 0 ? ' ▲' : ' ▼') + (st.sort.length > 1 ? s + 1 : '') : ''));
+      };
+      results.replaceChildren(h('p', { class: 'small muted' }, `${total.toLocaleString()} of ${d.rows.length.toLocaleString()} companies match. Fundamentals are for calendar year ${d.year} (the SEC's yearly "frames"); prices are the latest close.`),
+        h('div', { class: 'scroll' }, h('table', { class: 'screen' }, h('thead', {}, h('tr', {}, st.cols.map(th))),
+          h('tbody', {}, rows.map(r => h('tr', {}, st.cols.map(k => h('td', { class: ['t', 'd'].includes(F[k][1]) ? '' : 'n' },
+            k === 'ticker' ? h('a', { href: `/stock/${encodeURIComponent(r.ticker)}` }, h('b', {}, r.ticker)) : k === 'name' ? h('a', { href: `/stock/${encodeURIComponent(r.ticker)}` }, r.name) : F[k][1] === 's' ? h('span', { class: 'sc' }, rating(r[k]), ' ', fmtv(k, r[k])) : fmtv(k, r[k])))))))),
+        total > shown ? h('button', { class: 'btn', type: 'button', on: { click: () => { shown += 200; run(); } } }, `Show more (${total - shown} left)`) : '');
+    };
+    drawFilters();
+    out.append(h('div', { class: 'row' }, q, indSel, colPick), filtersBox, results);
+    run();
+    return out;
+  }
+})();

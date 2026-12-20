@@ -1,0 +1,98 @@
+{
+ "USA": {
+  "as_of": "2026-12-14",
+  "items": [
+   {
+    "label": "Fed funds rate",
+    "value": "4.00–4.25%",
+    "change": "Raised 0.25 pt on 9 Dec 2026, 12–0 vote (Federal Reserve)",
+    "status": "watch",
+    "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm"
+   },
+   {
+    "label": "Fed rate path",
+    "value": "4.6% end-2027",
+    "change": "Officials' median projection: about two more 0.25 pt hikes in 2027, then cuts (Fed projections table)",
+    "status": "watch",
+    "url": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm"
+   },
+   {
+    "label": "Inflation (CPI)",
+    "value": "3.7%",
+    "change": "November 2026, year over year; core 2.9%; prices fell 0.1% in the month (BLS)",
+    "status": "bad",
+    "url": "https://www.bls.gov/news.release/archives/cpi_12102026.htm"
+   },
+   {
+    "label": "Unemployment",
+    "value": "4.0%",
+    "change": "November 2026, from 4.1% in October (BLS)",
+    "status": "good",
+    "url": "https://www.bls.gov/news.release/archives/empsit_12042026.htm"
+   },
+   {
+    "label": "Jobs added",
+    "value": "−6,000",
+    "change": "November 2026; Sep and Oct revised down by 78,000 combined (BLS)",
+    "status": "bad",
+    "url": "https://www.bls.gov/news.release/archives/empsit_12042026.htm"
+   },
+   {
+    "label": "Wage growth",
+    "value": "3.0%",
+    "change": "Average hourly earnings, year over year: below 3.7% inflation, so real pay is falling (BLS)",
+    "status": "bad",
+    "url": "https://www.bls.gov/news.release/archives/empsit_12042026.htm"
+   }
+  ],
+  "read": "Inflation (3.7%) is well above the Fed's 2% goal and the Fed is raising rates again, while hiring has stalled and pay is lagging prices. Sticky prices with weak jobs is the mix to watch in 2027."
+ },
+ "IND": {
+  "as_of": "2026-12-14",
+  "items": [
+   {
+    "label": "GDP growth",
+    "value": "7.9%",
+    "change": "Jul–Sep 2026 (Q2 FY27), up from 7.8%; RBI had projected 7.2%",
+    "status": "good",
+    "url": "https://www.dynamitenews.com/business/india-gdp-growth-7-9-percent-q2-fy27-beats-rbi-forecast"
+   },
+   {
+    "label": "RBI repo rate",
+    "value": "6.00%",
+    "change": "Raised 0.50 pt on 4 Dec 2026 (5–1 vote), stance: calibrated tightening",
+    "status": "watch",
+    "url": "https://www.dmifinance.in/rbi-raises-repo-rate-by-50-bps-to-6-00-inflation-outlook-signals-further-policy-tightening/"
+   },
+   {
+    "label": "Inflation (CPI)",
+    "value": "Above 6%",
+    "change": "October 2026 crossed RBI's 6% upper limit; food inflation 8.94%",
+    "status": "bad",
+    "url": "https://www.dynamitenews.com/business/india-gdp-growth-7-9-percent-q2-fy27-beats-rbi-forecast"
+   },
+   {
+    "label": "RBI forecast FY27",
+    "value": "7.5% growth",
+    "change": "Raised from 7.1%; CPI forecast 5.3%",
+    "status": "good",
+    "url": "https://www.dmifinance.in/rbi-raises-repo-rate-by-50-bps-to-6-00-inflation-outlook-signals-further-policy-tightening/"
+   },
+   {
+    "label": "Manufacturing",
+    "value": "9.3%",
+    "change": "Q2 FY27 growth; investment (GFCF) +10.4%",
+    "status": "good",
+    "url": "https://www.dynamitenews.com/business/india-gdp-growth-7-9-percent-q2-fy27-beats-rbi-forecast"
+   },
+   {
+    "label": "Public capex",
+    "value": "₹12.2 lakh cr",
+    "change": "Budget 2026-27 plan for government investment",
+    "status": "good",
+    "url": "https://www.investindia.gov.in/team-india-blogs/indias-union-budget-fy-2026-27-key-highlights"
+   }
+  ],
+  "read": "Growth is strong and broad, led by factories and investment, but inflation has broken above the RBI's limit, so rates are going up. Fast growth with rising rates usually favours banks and capex-linked sectors over rate-sensitive ones."
+ }
+}

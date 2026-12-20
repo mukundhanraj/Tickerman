@@ -1,0 +1,19 @@
+[
+  {"name": "Vanguard Group", "kind": "Index giant", "ciks": ["0000102909"]},
+  {"name": "BlackRock", "kind": "Index giant", "ciks": ["0002012383", "0001364742"]},
+  {"name": "State Street", "kind": "Index giant", "ciks": ["0000093751"]},
+  {"name": "Fidelity (FMR LLC)", "kind": "Asset manager", "ciks": ["0000315066"]},
+  {"name": "Geode Capital Management", "kind": "Index manager", "ciks": ["0001214717"]},
+  {"name": "T. Rowe Price", "kind": "Asset manager", "ciks": ["0000080255"]},
+  {"name": "JPMorgan Chase", "kind": "Bank", "ciks": ["0000019617"]},
+  {"name": "Goldman Sachs", "kind": "Bank", "ciks": ["0000886982"]},
+  {"name": "Morgan Stanley", "kind": "Bank", "ciks": ["0000895421"]},
+  {"name": "Bank of America", "kind": "Bank", "ciks": ["0000070858"]},
+  {"name": "Norges Bank (Norway's oil fund)", "kind": "Sovereign fund", "ciks": ["0001374170"]},
+  {"name": "Berkshire Hathaway", "kind": "Famous investor", "ciks": ["0001067983"]},
+  {"name": "Bridgewater Associates", "kind": "Hedge fund", "ciks": ["0001350694"]},
+  {"name": "Renaissance Technologies", "kind": "Hedge fund", "ciks": ["0001037389"]},
+  {"name": "Citadel Advisors", "kind": "Hedge fund", "ciks": ["0001423053"]},
+  {"name": "Pershing Square (Bill Ackman)", "kind": "Famous investor", "ciks": ["0001336528"]},
+  {"name": "ARK Investment Management", "kind": "Thematic manager", "ciks": ["0001697748"]}
+]

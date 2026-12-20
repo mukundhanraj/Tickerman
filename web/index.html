@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gains</title>
+<meta name="claude:search" content="Gains, a personal stock research website. Each stock has a page with its price, valuation multiples, 5-year valuation bands, a six-part score compared with industry peers, full quarterly and annual financial statements, insider, fund, famous-investor and Congress trades, short interest, 8-K events and a DCF calculator. There is also a screener, a compare tool, an earnings calendar, a portfolio tracker, and country, macro and government-spending research.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/">Gains</a>
+    <div id="searchbox" class="searchbox"></div>
+    <nav id="nav" aria-label="Pages"></nav>
+    <div id="status" class="status" aria-live="polite"></div>
+  </div>
+</header>
+<main id="main" class="wrap"><p class="muted">Loading…</p></main>
+<footer class="wrap foot">
+  <p>Free public data: SEC EDGAR, FINRA, House Clerk, Yahoo Finance and Stooq prices, FRED, World Bank, IMF, Federal Register, USAspending, Grants.gov, NPCI, RBI. Not investment advice.</p>
+</footer>
+<div id="tip" class="tip" hidden></div>
+<script src="/core.js"></script>
+<script src="/charts.js"></script>
+<!-- Pages. To add one, drop a file in pages/ or sections/ and add a line here (see README). -->
+<script src="/pages/home.js"></script>
+<script src="/pages/stock.js"></script>
+<script src="/pages/screener.js"></script>
+<script src="/pages/compare.js"></script>
+<script src="/pages/calendar.js"></script>
+<script src="/pages/smart.js"></script>
+<script src="/pages/portfolio.js"></script>
+<script src="/sections/10-companies.js"></script>
+<script src="/sections/20-funds.js"></script>
+<script src="/sections/30-etfs.js"></script>
+<script src="/sections/40-countries.js"></script>
+<script src="/sections/50-money.js"></script>
+<script src="/sections/80-starred.js"></script>
+<script src="/sections/90-sources.js"></script>
+<script>Gains.start();</script>
+</body>
+</html>
