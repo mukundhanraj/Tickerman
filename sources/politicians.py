@@ -94,6 +94,8 @@ def politician_profile(slug_id):
     from sources import prices
     book = {}
     for t in sorted(p["trades"], key=lambda t: t.get("traded") or t["filed"]):
+        if t["type"] == "Trade":  # direction unreadable in a scanned report: listed under Trades, left out of holdings
+            continue
         b = book.setdefault(t.get("ticker") or t.get("asset") or "?", {"ticker": t.get("ticker") or "", "asset": t.get("asset", ""), "bought_low": 0, "bought_high": 0, "sold_low": 0, "sold_high": 0,
                                           "buys": 0, "sells": 0, "first": t.get("traded"), "last": None, "last_type": "",
                                           "asset_type": t.get("asset_type", "")})

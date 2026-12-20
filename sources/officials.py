@@ -15,13 +15,14 @@ import re
 import shutil
 import subprocess
 import tempfile
-from datetime import date, datetime
+from datetime import date, timedelta
 
 from core.http import fetch, get_text
 
 OGE = "https://extapps2.oge.gov/201/Presiden.nsf"
 WH = "https://www.whitehouse.gov/disclosures/"
 YEARS_BACK = 2
+OCR_V = 2  # bump to re-read reports that came out empty after an OCR change
 
 LOWS = [1001, 15001, 50001, 100001, 250001, 500001, 1000001, 5000001, 25000001, 50000001]
 HIGHS = [15000, 50000, 100000, 250000, 500000, 1000000, 5000000, 25000000, 50000000]
@@ -133,9 +134,9 @@ def _pages(data, ocr=True):
         for i in blank:
             base = os.path.join(tmp, f"p{i}")
             try:
-                subprocess.run(["pdftoppm", "-r", "200", "-gray", "-png", "-singlefile", "-f", str(i + 1), "-l", str(i + 1),
+                subprocess.run(["pdftoppm", "-r", "300", "-gray", "-png", "-singlefile", "-f", str(i + 1), "-l", str(i + 1),
                                 pdf, base], check=True, timeout=90, capture_output=True)
-                out = subprocess.run(["tesseract", base + ".png", "stdout", "--psm", "6"], check=True, timeout=120,
+                out = subprocess.run(["tesseract", base + ".png", "stdout", "--psm", "4"], check=True, timeout=120,
                                      capture_output=True)
                 pages[i] = out.stdout.decode("utf-8", "replace")
             except Exception:
@@ -179,7 +180,7 @@ def _kind(word):
     w = word.lower()
     if re.search(r"exch", w):
         return "Exchange"
-    if re.search(r"s[ae][l1i]|5al|sa[l1]e", w):
+    if re.search(r"s[aeo][l1i]|5al|sa[l1]e|^so[el]$", w):
         return "Sale (partial)" if "partial" in w else "Sell"
     if re.search(r"rch|rcb|rcn|urc|has|cha|n:h|chas|haso|ase$|aso$|cniso|purch", w) or len(w) >= 6:
         return "Buy"
@@ -227,6 +228,10 @@ def parse_278t(pages):
                     continue
                 rows.append({"asset": m.group(2).strip(), "type": kind, "traded": _iso(m.group(4)),
                              "amount": _amount(m.group(5))})
+            elif AMOUNT.search(line) and len(line) >= 60 and re.match(r"^\W{0,3}\S{1,3}\s", line):
+                loose = _loose_row(line)  # OCR without clean slashes: "...5% DUE 02/15/31 sole 6/2026 Yes | $500,001 - ..."
+                if loose:
+                    rows.append(loose)
             elif AMOUNT.search(line) and len(line) < 60 and re.match(r"^\s*(Y|V|N)\S{0,3}\s", line + " "):
                 amounts.append(_amount(line))
         missing = [r for r in rows if not r["amount"]]
@@ -235,6 +240,28 @@ def parse_278t(pages):
                 r["amount"] = a
         out += rows
     return _resolve(out)
+
+
+def _loose_row(line):
+    m = AMOUNT.search(line)
+    amount = _amount(line[m.start():])
+    head = re.sub(r"[|_\[\]]", " ", line[:m.start()])
+    head = re.sub(r"\b(Yes|No|Yos|Vos|Ves|Nos)\W*$", "", head.strip(), flags=re.I).strip()
+    toks = head.split()
+    if len(toks) < 4:
+        return None
+    traded, kind = "", ""
+    if re.search(r"\d{3,}", toks[-1]) and not re.search(r"%", toks[-1]):
+        traded = _iso(toks[-1].strip(".,")) or ""
+        toks = toks[:-1]
+    if toks and _kind(toks[-1]) and not re.search(r"\d", toks[-1]) and len(toks[-1]) <= 12:
+        kind = _kind(toks[-1]) if re.search(r"s[aeo][l1ie]|sol|soe|rch|urc|has|cha", toks[-1], re.I) else ""
+        if kind:
+            toks = toks[:-1]
+    desc = " ".join(toks[1:]) if re.fullmatch(r"\W*\w{1,3}\W*", toks[0]) else " ".join(toks)
+    if not kind:
+        kind = "Trade"  # the buy/sell word was unreadable
+    return {"asset": desc.strip(" -"), "type": kind, "traded": traded, "amount": amount}
 
 
 # ---------- names -> tickers ----------
@@ -359,17 +386,22 @@ def build(prev, progress=print):
             continue
         seen.add(r["url"])
         old = prev.get(r["url"])
-        if old is not None and old.get("chamber") == "Executive" and (old.get("readable") or old.get("ocr_tried")):
+        if old is not None and old.get("chamber") == "Executive" and (old.get("readable") or old.get("ocr_v", 0) >= OCR_V):
             out.append(old)
             continue
         try:
             data, _ = fetch(r["url"], ttl="forever")
             trades = parse_278t(_pages(data))
+            if r["filed"]:  # OCR can garble dates: keep only plausible ones
+                lo = (date.fromisoformat(r["filed"]) - timedelta(days=400)).isoformat()
+                for t in trades:
+                    if t["traded"] and not (lo <= t["traded"] <= r["filed"]):
+                        t["traded"] = ""
         except Exception as exc:
             progress(f"Couldn't read {r['doc']}: {exc}")
             trades = []
         out.append(dict(r, chamber="Executive", district="", year=int((r["filed"] or "0")[:4] or 0),
                         trades=trades, readable=bool(trades), source="OGE Form 278-T",
-                        ocr_tried=bool(shutil.which("tesseract"))))
+                        ocr_v=OCR_V if shutil.which("tesseract") else 0))
     progress(f"Executive branch: {len(out)} reports, {sum(len(f['trades']) for f in out)} trades")
     return out

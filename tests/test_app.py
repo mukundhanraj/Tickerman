@@ -189,6 +189,10 @@ def check_officials():
         tr = officials.parse_278t(typed)
         assert [(t["ticker"], t["type"], t["amount"]) for t in tr] == [("BGC", "Sell", "Over $50,000,000"),
                                                                     ("FIS", "Buy", "$250,001 - $500,000")], tr
+        loose = officials.parse_278t(["4 ARUNGTON TEX INDPT 5% DUE 02/15/31 sole 3/16/2026 Yes | $500,001 - $1,000,000\n"
+                                       "5 MUM! DADE CNTY FL HSG REV B/E 2.95 % Due Oct 1. 2041 31272026 No| $50,001 - $100,000"])
+        assert [(t["type"], t["amount"], t["asset_type"]) for t in loose] == [("Sell", "$500,001 - $1,000,000", "Bond"),
+                                                                           ("Trade", "$50,001 - $100,000", "Bond")], loose
         assert officials._date_from("Periodic-Transaction-Report-0.6.25.26-1".replace("-", " ")) == "2026-06-25"
     finally:
         supplychain._tickers = real
