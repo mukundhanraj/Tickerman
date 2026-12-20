@@ -12,7 +12,7 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import config
 from core.http import fetch, get_json, get_text
@@ -303,8 +303,20 @@ TRADE = re.compile(r"\(([A-Z][A-Z.\-]{0,6})\)\s*(?:\[([A-Z]{2})\])?.{0,200}?\b(P
 TYPES = {"P": "Buy", "S": "Sell", "S (partial)": "Sell (partial)", "E": "Exchange"}
 
 
+def _pdf_text(data):
+    """House reports use embedded fonts that need a real PDF reader. pypdf (free) is used when installed:
+    the nightly GitHub Action installs it; otherwise fall back to the rough reader above."""
+    try:
+        import pypdf
+        return "\n".join(p.extract_text() or "" for p in pypdf.PdfReader(io.BytesIO(data)).pages).replace("\x00", "")
+    except ImportError:
+        return _pdf_strings(data)
+    except Exception:
+        return _pdf_strings(data)
+
+
 def parse_ptr(data):
-    text = _pdf_strings(data)
+    text = _pdf_text(data)
     out = []
     for m in TRADE.finditer(text):
         def iso(s):
@@ -317,7 +329,42 @@ def parse_ptr(data):
     return out
 
 
+POLITICIANS_PREBUILT = config.DATA_DIR / "politicians.json"
+
+
+def _prebuilt_politicians():
+    try:
+        return json.loads(POLITICIANS_PREBUILT.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def build_politicians(progress=print, limit=800):
+    """Read the newest House trade reports (this year and last) for the nightly data file."""
+    y = date.today().year
+    filings = house_filings(y)
+    try:
+        filings += house_filings(y - 1)
+    except Exception:
+        pass
+    out, readable = [], 0
+    for i, f in enumerate(filings[:limit]):
+        if i % 50 == 0:
+            progress(f"House reports: {i}/{min(limit, len(filings))}")
+        try:
+            content, _ = fetch(f["url"], ttl="forever")
+            trades = parse_ptr(content)
+        except Exception:
+            trades = []
+        readable += bool(trades)
+        out.append(dict(f, trades=trades, readable=bool(trades)))
+    return {"built": time.time(), "filings": out, "readable": readable}
+
+
 def recent_trades(limit=60):
+    pre = _prebuilt_politicians()
+    if pre and pre.get("readable"):
+        return pre["filings"][:limit]
     y = date.today().year
     filings = house_filings(y)
     if len(filings) < limit:
@@ -336,6 +383,15 @@ def recent_trades(limit=60):
     return out
 
 
+def _range(amount):
+    nums = [int(x.replace(",", "")) for x in re.findall(r"\$([\d,]+)", amount or "")]
+    if not nums:
+        return None, None
+    if (amount or "").lower().startswith("over"):
+        return nums[0], None
+    return nums[0], nums[-1]
+
+
 @route("politicians/recent", "Newest stock-trade reports by members of the House, with the trades read from each report")
 def politicians_recent(limit="40"):
     rows = recent_trades(int(limit))
@@ -351,11 +407,27 @@ def stock_politicians(ticker, scan="120"):
     who = resolve(ticker)
     sym = (who["ticker"] or ticker).upper()
     rows = []
+    pre = _prebuilt_politicians()
+    scan = str(len(pre["filings"])) if pre and pre.get("readable") else scan
     for f in recent_trades(int(scan)):
         for t in f["trades"]:
             if t["ticker"] == sym:
                 rows.append(dict(t, member=f["member"], district=f["district"], filed=f["filed"], url=f["url"]))
+    rows.sort(key=lambda r: r["traded"] or r["filed"], reverse=True)
+    from sources import prices
+    try:
+        hist = prices.history(sym)["rows"] if rows else []
+    except Exception:
+        hist = []
+    for r in rows:
+        r["low"], r["high"] = _range(r["amount"])
+        r["price"] = prices.close_on(hist, r["traded"]) if hist and r["traded"] else None
+    since = (date.today() - timedelta(days=183)).isoformat()
+    def total(kind):
+        sel = [r for r in rows if (r["traded"] or r["filed"]) >= since and (r["type"] == "Buy" if kind == "buy" else r["type"].startswith("Sell"))]
+        return {"trades": len(sel), "low": sum(r["low"] or 0 for r in sel), "high": sum(r["high"] or r["low"] or 0 for r in sel)}
     buys = sum(1 for r in rows if r["type"] == "Buy")
     sells = sum(1 for r in rows if r["type"].startswith("Sell"))
     return {"rows": rows, "scanned": int(scan), "verdict": _verdict(buys, sells, "Accumulating", "Selling"),
+            "buys_2q": total("buy"), "sells_2q": total("sell"), "from_prebuilt": bool(pre and pre.get("readable")),
             "senate": "https://efdsearch.senate.gov/search/"}

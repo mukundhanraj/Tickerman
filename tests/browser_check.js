@@ -40,6 +40,9 @@ const { chromium } = require('playwright');
   if (!page.url().includes('?m=')) errors.push('DCF settings not in the address');
   await visit('/screener', 'screener', 3000, async () => { await page.click('text=Cash machines'); await page.waitForTimeout(400); await page.click("text=Quality at a fair price"); await page.waitForTimeout(400); });
   await visit('/compare?t=AAPL,MSFT', 'compare', 3500);
+  await visit('/supply/AAPL', 'supply', 4000);
+  if (!(await page.innerText('main')).includes('MSFT')) errors.push('supply chain shows no customer');
+  await visit('/account', 'account', 1500);
   await visit('/calendar?week=2026-12-14', 'calendar', 2500);
   for (const tab of ['congress', 'investors', 'insiders']) await visit(`/smart/${tab}`, `smart-${tab}`, 3000);
   await visit('/portfolio?add=AAPL', 'portfolio', 1500, async () => {

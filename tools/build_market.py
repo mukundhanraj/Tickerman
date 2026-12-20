@@ -16,7 +16,7 @@ load_sources()
 from sources import market, smartmoney  # noqa: E402
 
 t0 = time.time()
-only = sys.argv[1:] or ["market", "investors"]
+only = sys.argv[1:] or ["market", "investors", "politicians"]
 if "market" in only:
     t = market.build_table(lambda s: print("market:", s, flush=True))
     (ROOT / "data" / "market.json").write_text(json.dumps(t, separators=(",", ":")), encoding="utf-8")
@@ -25,4 +25,11 @@ if "investors" in only:
     b = smartmoney.build_book(lambda s: print("investors:", s, flush=True))
     (ROOT / "data" / "superinvestors_book.json").write_text(json.dumps(b, separators=(",", ":")), encoding="utf-8")
     print(f"superinvestors_book.json: {len(b['investors'])} investors")
+if "politicians" in only:
+    try:
+        p = smartmoney.build_politicians(lambda s: print("politicians:", s, flush=True))
+        (ROOT / "data" / "politicians.json").write_text(json.dumps(p, separators=(",", ":")), encoding="utf-8")
+        print(f"politicians.json: {len(p['filings'])} House reports, {p['readable']} read")
+    except Exception as exc:  # keep the other files even if the House site is down
+        print("politicians failed:", exc)
 print(f"done in {time.time() - t0:.0f}s")

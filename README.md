@@ -8,6 +8,7 @@ Tickerman (formerly Gains) is a personal stock research website. Version 2.1 add
 - **Holdings**: insider trades, about 40 famous investors (13F), Congress trades (House reports), and 13D/13G stakes both ways.
 - **Shorts**: short interest (FINRA) and fails-to-deliver (SEC).
 - **Events**: 8-Ks tagged and explained in plain English, with the opening paragraphs.
+- **Supply chain** (`/supply/NVDA`): a flowchart of the suppliers, customers and partners a company names in its 10-K and material-agreement 8-Ks, with each one's 1-month price move. Click a box to see the sentence it came from or to map that company next.
 - **Portfolio**: your holdings with a 1-10 risk score (volatility, worst fall, concentration, industry mix, financial health) and good, middle and bad cases for 1, 3 and 5 years, including dividends.
 - **DCF**: fair value with an exit multiple and your target return. The settings stay in the link.
 

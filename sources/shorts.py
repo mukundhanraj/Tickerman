@@ -9,7 +9,8 @@ from sources import financials
 
 
 def short_interest(symbol, limit=24):
-    body = {"limit": limit, "sortFields": ["-settlementDate"],
+    # FINRA only sorts when the partition key (settlementDate) is filtered too, so fetch all and sort here
+    body = {"limit": 5000,
             "compareFilters": [{"compareType": "EQUAL", "fieldName": "symbolCode", "fieldValue": symbol.upper()}]}
     data, at = get_json("https://api.finra.org/data/group/otcMarket/name/consolidatedShortInterest", ttl="daily",
                         body=body, headers={"Accept": "application/json"})
@@ -19,7 +20,7 @@ def short_interest(symbol, limit=24):
                      "prev": r.get("previousShortPositionQuantity"), "avg_volume": r.get("averageDailyVolumeQuantity"),
                      "days_to_cover": r.get("daysToCoverQuantity"), "change_pct": r.get("changePercent")})
     rows.sort(key=lambda r: r["date"] or "")
-    return rows, at
+    return rows[-limit:], at
 
 
 def _ftd_files(months=6):

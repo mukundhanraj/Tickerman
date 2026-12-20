@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install the PDF reader for House trade reports
+        run: pip install pypdf
       - name: Build market table and investor holdings
         env:
           GAINS_CONTACT_EMAIL: ${{ secrets.GAINS_CONTACT_EMAIL }}
@@ -27,7 +29,7 @@ jobs:
         run: |
           git config user.name "tickerman-data-bot"
           git config user.email "tickerman-data-bot@users.noreply.github.com"
-          git add data/market.json data/superinvestors_book.json 2>/dev/null || git add data/market.json 2>/dev/null || true
+          for f in data/market.json data/superinvestors_book.json data/politicians.json; do [ -f "$f" ] && git add "$f"; done; true
           git diff --cached --quiet && exit 0
           git commit -m "Nightly data $(date -u +%F)"
           git pull --rebase

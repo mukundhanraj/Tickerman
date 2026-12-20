@@ -123,6 +123,8 @@ def submissions(cik):
     s["website"] = ""
     r = s["filings"]["recent"]
     extra = [("SC 13G", "2026-02-10", "sc13g.txt"), ("SCHEDULE 13D", "2026-05-01", "schedule13d.xml")]
+    if r["form"][0] == "10-K":
+        r["primaryDocument"][0] = "annual10k.htm"   # the annual report the supply-chain page reads
     for i, (form, filed, doc) in enumerate(extra):
         r["accessionNumber"].append(f"{cik:010d}-26-0001{i:02d}")
         r["form"].append(form); r["filingDate"].append(filed); r["reportDate"].append("")
@@ -224,4 +226,14 @@ def route(url, body):
         return ptr_pdf(url.rsplit("/", 1)[1].replace(".pdf", ""))
     if url.endswith("8k.htm"):
         return EIGHT_K
+    if url.endswith("annual10k.htm"):
+        return ANNUAL_10K
     return None
+
+
+ANNUAL_10K = """<html><body><p>Item 1. Business</p>
+<p>We depend on Taiwan Semiconductor Manufacturing Company Limited as the sole source supplier of our processors.</p>
+<p>Sales to Microsoft Corporation accounted for 12% of our net revenue, and NVIDIA Corp is a large customer of our services.</p>
+<p>We compete with Tesla and other device makers in many markets.</p>
+<p>We entered into a strategic partnership agreement with Foxconn to co-develop new products.</p>
+<p>Our credit agreement names JPMorgan Chase Bank, N.A. as administrative agent.</p></body></html>"""

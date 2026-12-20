@@ -53,7 +53,8 @@ CALLS = [
     ("stock/shorts", {"ticker": "AAPL"}), ("stock/stakes", {"ticker": "AAPL"}), ("stock/investors", {"ticker": "AAPL"}),
     ("smart/investors", {}), ("politicians/recent", {"limit": "5"}), ("stock/politicians", {"ticker": "AAPL", "scan": "5"}),
     ("market/status", {}), ("screener/table", {}), ("calendar/earnings", {"week": "2026-12-14"}),
-    ("portfolio/analysis", {"holdings": "AAPL:10,MSFT:5,BADTICKER:1"}),
+    ("portfolio/analysis", {"holdings": "AAPL:10,MSFT:5,BADTICKER:1"}), ("supply/chain", {"ticker": "AAPL"}),
+    ("supply/momentum", {"tickers": "MSFT,NVDA"}),
 ]
 
 
@@ -71,7 +72,10 @@ def check_encoding():
 
 def prepare_v2():
     """Build the market table and the famous-investor book up front (in real use they build in the background)."""
+    from pathlib import Path as _P
     from sources import market, smartmoney
+    nowhere = _P(tempfile.mkdtemp()) / "none.json"   # ignore the real nightly files committed in data/
+    market.MARKET_FILE = smartmoney.BOOK_PREBUILT = smartmoney.POLITICIANS_PREBUILT = nowhere
     smartmoney.INVESTORS[:] = [{"name": "Vanguard", "firm": "Vanguard Group", "search": "VANGUARD", "cik": "0000102909"}]
     market.table(wait=True)
     smartmoney.book(wait=True)
@@ -112,6 +116,11 @@ def check_v2():
     assert round(q["2025-06-30"]["operating_cash_flow"]) == round(70e9 * 1.07 ** 9 * 0.25), "cash-flow quarter from year-to-date figures"
     assert f["ttm"][-1]["ratios"]["revenue_growth"] is not None and abs(f["ttm"][-1]["ratios"]["revenue_growth"] - 8) < 0.5, "TTM growth"
     check_account()
+    sc = app.ROUTES["supply/chain"]["fn"](ticker="AAPL")
+    kinds = {n["ticker"] or n["name"]: n["kind"] for g in sc["groups"].values() for n in g}
+    assert kinds.get("MSFT") == "customer" and kinds.get("NVDA") == "customer", kinds
+    assert kinds.get("TSLA", "competitor") == "competitor" and kinds.get("Foxconn (Hon Hai)") == "partner", kinds
+    assert "AAPL" not in kinds, "never lists itself"
     pa = app.ROUTES["portfolio/analysis"]["fn"](holdings="AAPL:10,MSFT:5")
     assert 1 <= pa["risk"] <= 10 and pa["risk_label"], pa
     assert [f["years"] for f in pa["forecast"]] == [1, 3, 5] and all(f["bad"] < f["middle"] < f["good"] for f in pa["forecast"]), pa["forecast"]

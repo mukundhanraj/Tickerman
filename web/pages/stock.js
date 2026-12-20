@@ -49,6 +49,7 @@
         h('div', { class: 'row sh-act' }, wlBtn,
           h('a', { class: 'btn sm', href: `/portfolio?add=${encodeURIComponent(t)}` }, '+ Portfolio'),
           h('a', { class: 'btn sm', href: `/compare?t=${encodeURIComponent(t)}` }, '⇄ Compare'),
+          h('a', { class: 'btn sm', href: `/supply/${encodeURIComponent(t)}` }, '⋔ Supply chain'),
           starBtn({ id: `stock:${t}`, type: 'Stock', title: `${ov.name} (${t})`, url: `/stock/${t}` }))));
   }
 
@@ -241,30 +242,66 @@
   }
 
   // ---------- holdings ----------
+  const k = v => v == null ? '—' : v >= 1e9 ? fmt.usd(v) : v >= 1e6 ? `$${fmt.num(v / 1e6, 1)}M` : v >= 1e3 ? `$${fmt.num(v / 1e3, 1)}K` : `$${fmt.num(v, 0)}`;
+  const size = a => a ? a.replace(/\$([\d,]+)/g, (_, n) => { const v = +n.replace(/,/g, ''); return v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}K` : String(v); }).replace(/\s*-\s*/, '–') : '—';
+  const sumCard = (label, value, count, tone) => h('div', { class: 'cell' }, h('div', { class: 'lbl' }, label),
+    h('div', { class: 'big' }, value, ' ', h('span', { class: `small ${tone}` }, `(${count} trade${count === 1 ? '' : 's'})`)));
+  // one block with buy/sell totals on top and Trades / Buys / Sells tabs over a table
+  function tradeBlock(cards, rows, isBuy, isSell, cols, empty) {
+    const body = h('div');
+    const pick = id => {
+      const sel = id === 'buys' ? rows.filter(isBuy) : id === 'sells' ? rows.filter(isSell) : rows;
+      body.replaceChildren(sel.length ? table(cols, sel.slice(0, 100)) : h('p', { class: 'muted' }, empty));
+    };
+    return h('div', {}, h('div', { class: 'grid', style: 'margin-bottom:14px' }, cards),
+      tabs([{ id: 'trades', label: '⇄ Trades' }, { id: 'buys', label: '↗ Buys' }, { id: 'sells', label: '↘ Sells' }], pick, 'trades'), body);
+  }
+  const act = (txt, kind) => h('span', { class: 'badge ' + (kind === 'buy' ? 'good' : kind === 'sell' ? 'bad' : '') }, txt);
+
   function holdingsTab(root, t) {
-    sec(root, 'Insider trades (Form 4)').append(asyncBlock(once('sec/insiders', { q: t, count: '40', buys_only: '0' }), d => {
-      const v = insiderVerdict(d);
+    const since = new Date(Date.now() - 183 * 864e5).toISOString().slice(0, 10);
+    sec(root, 'Insider activity (Form 4)').append(asyncBlock(once('sec/insiders', { q: t, count: '60', buys_only: '0' }), d => {
       const rows = d.trades.flatMap(tr => tr.transactions.map(x => ({ ...x, insider: tr.insider, roles: tr.roles, url: tr.url, filed: tr.filed })));
-      return h('div', {}, verdictBar(v, { period: '6 months', left: `${money(v.bought)} bought`, right: `${money(v.sold)} sold` }), h('div', { style: 'height:12px' }), table([
-        { label: 'Insider', get: r => h('span', {}, r.insider, h('div', { class: 'small muted' }, r.roles.join(', '))) },
-        { label: 'Date', get: r => fmt.date(r.date || r.filed) }, { label: 'Type', get: r => h('span', { class: r.code === 'P' ? 'good' : r.code === 'S' ? 'bad' : '' }, r.type) },
-        { label: 'Shares', n: 1, get: r => fmt.num(r.shares, 0) }, { label: 'Price', n: 1, get: r => r.price ? '$' + fmt.num(r.price, 2) : '—' },
-        { label: 'Value', n: 1, get: r => r.value ? money(r.value) : '—' }, { label: '', get: r => h('a', { href: r.url }, 'Form 4') }], rows.slice(0, 80)));
+      const recent = rows.filter(r => (r.date || r.filed) >= since);
+      const sum = code => recent.filter(r => r.code === code).reduce((a, r) => a + (r.value || 0), 0);
+      const cnt = code => recent.filter(r => r.code === code).length;
+      return tradeBlock([sumCard('Insider buys · last 2Q', k(sum('P')), cnt('P'), 'good'), sumCard('Insider sells · last 2Q', k(sum('S')), cnt('S'), 'bad')],
+        rows, r => r.code === 'P', r => r.code === 'S', [
+          { label: 'Insider', get: r => h('span', {}, r.insider, h('div', { class: 'small muted' }, r.roles.join(', '))) },
+          { label: 'Published', get: r => fmt.date(r.filed) }, { label: 'Traded', get: r => fmt.date(r.date || r.filed) },
+          { label: 'Activity', get: r => act(r.code === 'P' ? 'Buy' : r.code === 'S' ? 'Sell' : r.type, r.code === 'P' ? 'buy' : r.code === 'S' ? 'sell' : '') },
+          { label: 'Shares', n: 1, get: r => fmt.num(r.shares, 0) }, { label: 'Price', n: 1, get: r => r.price ? '$' + fmt.num(r.price, 2) : '—' },
+          { label: 'Value', n: 1, get: r => r.value ? k(r.value) : '—' }, { label: 'Details', get: r => h('a', { href: r.url }, 'Form 4') }],
+        'No trades of this kind in the newest Form 4 filings. Buys and sells here are open-market trades; grants, option exercises and tax withholding show under Trades.');
     }));
-    sec(root, 'Famous investors (13F, last quarter)').append(asyncBlock(once('stock/investors', { ticker: t }), d => d.ready === false
-      ? h('p', { class: 'muted' }, `Reading famous investors' 13F filings in the background${d.progress ? ` (${d.progress})` : ''}. This takes a few minutes the first time.`)
-      : h('div', {}, verdictBar(d.verdict), h('p', { class: 'small muted' }, `Held by ${d.held_by} of ${d.of} famous investors${d.rank ? `, rank #${d.rank} by number of holders` : ''}.`),
-        d.rows.length ? table([{ label: 'Investor', get: r => h('span', {}, r.investor, h('div', { class: 'small muted' }, r.firm)) }, { label: 'Quarter', get: r => fmt.date(r.period) },
-          { label: 'Action', get: r => h('span', { class: /New|Added/.test(r.action) ? 'good' : /Sold|Reduced/.test(r.action) ? 'bad' : '' }, r.action) },
-          { label: 'Share change', n: 1, get: r => r.share_change_pct == null ? '—' : fmt.signed(r.share_change_pct, 1, '%') },
-          { label: 'Value', n: 1, get: r => money(r.value) }, { label: '% of portfolio', n: 1, get: r => fmt.pct(r.pct_of_portfolio, 2) }], d.rows) : h('p', { class: 'muted' }, 'None of the famous investors hold it.'))));
-    sec(root, 'Congress trades').append(asyncBlock(once('stock/politicians', { ticker: t, scan: '120' }), d => h('div', {}, verdictBar(d.verdict),
-      d.rows.length ? table([{ label: 'Member', get: r => h('span', {}, r.member, h('div', { class: 'small muted' }, r.district)) }, { label: 'Traded', get: r => fmt.date(r.traded) },
-        { label: 'Published', get: r => fmt.date(r.filed) }, { label: 'Type', get: r => h('span', { class: r.type === 'Buy' ? 'good' : 'bad' }, r.type) },
-        { label: 'Amount', get: r => r.amount }, { label: '', get: r => h('a', { href: r.url }, 'Report') }], d.rows) : h('p', { class: 'muted' }, `No trades in the newest ${d.scanned} House reports.`),
-      h('p', { class: 'small muted' }, 'House members only. Senate reports: ', h('a', { href: d.senate }, 'Senate eFD search'), '. The President\'s reports are on the ', h('a', { href: '/smart/congress' }, 'Smart money page'), '.')), 'Reading House trade reports'));
+    sec(root, 'Politician activity (House)').append(asyncBlock(once('stock/politicians', { ticker: t, scan: '120' }), d => {
+      const b = d.buys_2q || {}, s2 = d.sells_2q || {};
+      const range = x => x.trades ? `${k(x.low)}–${k(x.high)}` : '$0';
+      return h('div', {}, tradeBlock([sumCard('Politician buys · last 2Q', range(b), b.trades || 0, 'good'), sumCard('Politician sells · last 2Q', range(s2), s2.trades || 0, 'bad')],
+        d.rows, r => r.type === 'Buy', r => r.type.startsWith('Sell'), [
+          { label: 'Politician', get: r => h('span', {}, h('b', {}, r.member), h('div', { class: 'small muted' }, r.district)) },
+          { label: 'Published', get: r => fmt.date(r.filed) }, { label: 'Traded', get: r => fmt.date(r.traded) },
+          { label: 'Activity', get: r => act(r.type, r.type === 'Buy' ? 'buy' : r.type.startsWith('Sell') ? 'sell' : '') },
+          { label: 'Size', n: 1, get: r => size(r.amount) }, { label: 'Price', n: 1, get: r => r.price ? '$' + fmt.num(r.price, 2) : '—' },
+          { label: 'Details', get: r => h('a', { href: r.url }, 'Report') }],
+        d.from_prebuilt ? 'No House member reported trading this stock in the last two years of reports.' : `No trades found in the newest ${d.scanned} House reports. The full two-year list fills in after the nightly data run.`),
+        h('p', { class: 'small muted' }, 'House members must report trades over $1,000 within 45 days, as a range. Price is the closing price on the trade date. Senate reports: ', h('a', { href: d.senate }, 'Senate eFD search'), '.'));
+    }, 'Reading House trade reports'));
+    sec(root, 'Famous investors (13F, last quarter)').append(asyncBlock(once('stock/investors', { ticker: t }), d => {
+      if (d.ready === false) return h('p', { class: 'muted' }, `Reading famous investors' 13F filings in the background${d.progress ? ` (${d.progress})` : ''}. This takes a few minutes the first time.`);
+      const isB = r => /New|Added/.test(r.action), isS = r => /Sold|Reduced/.test(r.action);
+      const val = f => d.rows.filter(f).reduce((a, r) => a + (r.value || 0), 0);
+      return h('div', {}, h('p', { class: 'small muted' }, `Held by ${d.held_by} of ${d.of} famous investors${d.rank ? `, rank #${d.rank} by number of holders` : ''}.`),
+        tradeBlock([sumCard('Investors buying · last Q', k(val(isB)), d.rows.filter(isB).length, 'good'), sumCard('Investors selling · last Q', k(val(isS)), d.rows.filter(isS).length, 'bad')],
+          d.rows, isB, isS, [
+            { label: 'Investor', get: r => h('span', {}, h('b', {}, r.investor), h('div', { class: 'small muted' }, r.firm)) }, { label: 'Quarter', get: r => fmt.date(r.period) },
+            { label: 'Activity', get: r => act(r.action, isB(r) ? 'buy' : isS(r) ? 'sell' : '') },
+            { label: 'Share change', n: 1, get: r => r.share_change_pct == null ? '—' : fmt.signed(r.share_change_pct, 1, '%') },
+            { label: 'Value', n: 1, get: r => k(r.value) }, { label: '% of portfolio', n: 1, get: r => fmt.pct(r.pct_of_portfolio, 2) }],
+          'None of the famous investors did this last quarter.'));
+    }));
     sec(root, '5%+ owners and stakes (13D / 13G)').append(asyncBlock(once('stock/stakes', { ticker: t }), d => h('div', { class: 'cols' },
-      h('div', {}, h('h3', {}, 'Big owners of this company'), d.holders.length ? table([{ label: 'Owner', get: r => r.owner }, { label: 'Type', get: r => r.activist ? h('span', { class: 'pill red' }, 'Activist (13D)') : 'Passive (13G)' },
+      h('div', {}, h('h3', {}, 'Big owners of this company'), d.holders.length ? table([{ label: 'Owner', get: r => r.owner }, { label: 'Type', get: r => r.activist ? h('span', { class: 'badge info' }, 'Activist (13D)') : 'Passive (13G)' },
         { label: '% of class', n: 1, get: r => fmt.pct(r.percent, 1) }, { label: 'Filed', get: r => h('a', { href: r.url }, fmt.date(r.filed)) }], d.holders) : h('p', { class: 'muted' }, 'None in recent filings.')),
       h('div', {}, h('h3', {}, 'Company investments (stakes it holds)'), d.investments.length ? table([{ label: 'Company', get: r => r.company }, { label: 'Type', get: r => r.activist ? 'Activist (13D)' : 'Passive (13G)' },
         { label: '% of class', n: 1, get: r => fmt.pct(r.percent, 1) }, { label: 'Shares', n: 1, get: r => fmt.num(r.shares, 0) }, { label: 'Filed', get: r => h('a', { href: r.url }, fmt.date(r.filed)) }], d.investments) : h('p', { class: 'muted' }, 'None.')))));
