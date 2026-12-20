@@ -29,49 +29,22 @@ def get(url, n=1500, raw=False):
         print("GET failed", url, exc)
 
 
-import urllib.robotparser
-from sources import sec_13f
-CORPS = {"Alphabet": "0001652044", "Amazon": "0001018724", "Nvidia": "0001045810", "Microsoft": "0000789019",
-         "Salesforce": "0001108524", "Intel": "0000050863", "Qualcomm": "0000804328", "Oracle": "0001341439",
-         "Meta": "0001326801", "Apple": "0000320193", "Cisco": "0000858877", "Comcast": "0001166691"}
-for name, cik in CORPS.items():
-    try:
-        f = sec_13f.filings_13f(cik)
-        print("13F", name, cik, len(f), f[0] if f else None)
-        if f:
-            h = sec_13f.holdings_for(cik, f[0])
-            print("   top", [(r["name"], round(r["pct"], 1)) for r in sorted(h["rows"], key=lambda r: -r["value"])[:6]])
-    except Exception as exc:
-        print("13F", name, "error", exc)
-for q in ["KHOSLA VENTURES", "AH CAPITAL MANAGEMENT", "SEQUOIA CAPITAL", "FOUNDERS FUND", "LIGHTSPEED", "ACCEL",
-          "GENERAL CATALYST", "THRIVE CAPITAL", "GREYLOCK", "KLEINER PERKINS", "INDEX VENTURE", "NEW ENTERPRISE ASSOC",
-          "INSIGHT VENTURE", "TIGER GLOBAL", "COATUE", "SOFTBANK GROUP"]:
-    try:
-        rows = sec_13f.fund_search(q, "8")
-        hits = []
-        for r in rows:
-            f = sec_13f.filings_13f(r["cik"], 2)
-            if f:
-                hits.append((r["name"], r["cik"], f[0]["filed"]))
-        print("VC13F", q, hits[:4])
-    except Exception as exc:
-        print("VC13F", q, "error", exc)
-SITES = {"a16z": "https://a16z.com/portfolio/", "Sequoia": "https://sequoiacap.com/our-companies/",
-         "Khosla": "https://www.khoslaventures.com/portfolio/", "Founders Fund": "https://foundersfund.com/portfolio/",
-         "General Catalyst": "https://www.generalcatalyst.com/portfolio", "Accel": "https://www.accel.com/relationships",
-         "Lightspeed": "https://lsvp.com/portfolio/", "Greylock": "https://greylock.com/portfolio/",
-         "Kleiner Perkins": "https://www.kleinerperkins.com/partnerships/", "Index": "https://www.indexventures.com/companies/",
-         "GV": "https://www.gv.com/portfolio/", "NEA": "https://www.nea.com/portfolio", "Thrive": "https://thrivecap.com/companies"}
-for name, url in SITES.items():
-    root = "/".join(url.split("/")[:3])
-    rp = urllib.robotparser.RobotFileParser()
-    try:
-        rp.set_url(root + "/robots.txt"); rp.read()
-        ok = rp.can_fetch(config.USER_AGENT, url)
-    except Exception as exc:
-        ok = f"robots error {exc}"
+SITES = {"a16z": ("https://a16z.com/portfolio/", ["Coinbase", "Databricks", "Figma"]),
+         "Sequoia": ("https://sequoiacap.com/our-companies/", ["Airbnb", "Klarna"]),
+         "Khosla": ("https://www.khoslaventures.com/portfolio/", ["DoorDash", "Instacart"]),
+         "General Catalyst": ("https://www.generalcatalyst.com/portfolio", ["Stripe", "Anthropic", "Airbnb"]),
+         "Accel": ("https://www.accel.com/relationships", ["Atlassian", "Slack", "Facebook"]),
+         "Greylock": ("https://greylock.com/portfolio/", ["Airbnb", "Discord", "Roblox"]),
+         "Index": ("https://www.indexventures.com/companies/", ["Wiz", "Figma"]),
+         "GV": ("https://www.gv.com/portfolio/", ["Acalvio", "Uber"]),
+         "NEA": ("https://www.nea.com/portfolio", ["Coursera", "Databricks", "Robinhood"])}
+for name, (url, probes) in SITES.items():
     b = get(url, raw=True)
     t = b.decode("utf-8", "replace") if b else ""
-    print("SITE", name, "robots_ok", ok, "len", len(t), "json-ld" if "application/ld+json" in t else "",
-          "next" if "__NEXT_DATA__" in t else "", "links", len(re.findall(r"<a ", t)))
-    print("   sample", re.findall(r">([A-Z][A-Za-z0-9.&' ]{2,30})</", t)[:40])
+    print("SITE", name, len(t))
+    for pr in probes:
+        i = t.find(pr)
+        print("  PROBE", pr, i, repr(t[max(0, i - 350): i + 250]) if i >= 0 else "")
+    m = re.search(r"<script[^>]*(?:__NEXT_DATA__|application/json)[^>]*>(.{0,600})", t, re.S)
+    print("  JSON", repr(m.group(1)[:600]) if m else None)
+    print("  WPJSON", re.findall(r"/wp-json/[^\"' ]{0,80}", t)[:5])
