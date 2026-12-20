@@ -29,14 +29,15 @@ def get(url, n=1500, raw=False):
         print("GET failed", url, exc)
 
 
-base = "https://extapps2.oge.gov/201/Presiden.nsf"
-get(base + "/api/data/collections", 1500)
-for v in ["($All)", "($Unique)", "President", "PAS%20Index%20By%20Date", "$defaultview"]:
-    get(base + "/" + v + "?ReadViewEntries&outputformat=JSON&Count=3", 1200)
-get(base + "/PAS+Index?ReadViewEntries&outputformat=JSON&Count=4&StartKey=Trump", 2500)
-get(base + "/PAS+Index?ReadViewEntries&outputformat=JSON&Count=4&StartKey=Vance", 1500)
-for u in ["https://www.whitehouse.gov/disclosures/", "https://extapps2.oge.gov/Web/OGE.nsf/accessdocs_disclosure-quickstart"]:
+import pypdf
+URLS = ['https://www.whitehouse.gov/wp-content/uploads/2026/11/President-Donald-J.-Trump-Periodic-Transaction-Report-11.01.26.pdf', 'https://www.whitehouse.gov/wp-content/uploads/2026/09/President-Donald-J.-Trump-Periodic-Transaction-Report-09.08.26.pdf', 'https://www.whitehouse.gov/wp-content/uploads/2026/04/President-Donald-J.-Trump-Periodic-Transaction-Report-4.20.26.pdf', 'https://www.whitehouse.gov/wp-content/uploads/2026/01/President-Donald-J.-Trump-Periodic-Transaction-Report-1.14.2026-.pdf']
+for u in URLS:
     b = get(u, raw=True)
-    if b:
-        t = b.decode("utf-8", "replace")
-        print("PDFS", len(re.findall(r"\.pdf", t)), re.findall(r"href=[\"']([^\"']*(?:Trump|Vance|President|278|disclos)[^\"']*)", t, re.I)[:40])
+    if not b:
+        continue
+    r = pypdf.PdfReader(io.BytesIO(b))
+    print("PAGES", len(r.pages), u)
+    for i in (0, 1, 2):
+        if i < len(r.pages):
+            print("---- page", i + 1)
+            print((r.pages[i].extract_text() or "")[:2500])
