@@ -48,6 +48,8 @@ Tickerman is Muku's personal stock-research website, built in the style of Stock
 - BLS: the `.ics` calendar only covers the current year. The per-release schedule pages (`/schedule/news_release/cpi.htm`, empsit, ppi, jolts, eci) already list next year's dates.
 - India UPI category data has no API: it's kept as monthly CSVs in `data/upi_mcc/`.
 - Analyst data: FMP's free plan returns HTTP 402 for most tickers (seen for LLY), and Yahoo quoteSummary needs a crumb/cookie (not allowed), so Alpha Vantage EARNINGS_ESTIMATES (still free, 1 request a second) gives forward EPS and P/E. Its OVERVIEW (targets, rating counts) answered "premium endpoint" on Dec 20 2026. Ratings come from Finnhub recommendation trends. No free price-target source is known. Diagnose reads the keys from repo secrets of the same names, if Muku adds them.
+- Executive-branch trades (`sources/officials.py`): the President's and VP's 278-T reports are linked from whitehouse.gov/disclosures (not in OGE's index, and OGE's database isn't full-text searchable). Cabinet and senior officials come from OGE's `Presiden.nsf/PAS+Index?ReadViewEntries&outputformat=JSON` (categories "Last, First, Dept, Title"; expand with `Start=&Expand=`; links sit in column `$17`). Many of the President's PDFs are image-only scans, so the nightly Action installs tesseract + poppler and OCRs blank pages. OCR'd type words are garbled ("ourchaso" = purchase), and amounts sometimes sit in a separate block per page; names are matched to SEC tickers in `officials.match`. Most of the President's 2025-26 trades are municipal bonds (no ticker).
+- Senate: Muku said to skip it for now (eFD needs ticking a terms agreement).
 - Earnings call transcripts have no free legitimate source, so link to company IR pages instead.
 
 ## Status
@@ -60,7 +62,9 @@ Done:
 
 - v2.5: `sources/markets.py` (markets/overview, markets/yield-curve, stock/technicals, quant/analysis) and `sources/research.py` (stock/news, stock/analyst, calendar/economy). Pages `/markets`, `/quant`, stock tabs Analysts/Technicals/News, and the calendar Economy tab. Analyst data stays off until `FMP_API_KEY`/`FINNHUB_API_KEY` are set; the economic calendar adds FRED releases with `FRED_API_KEY`.
 
-In progress: nothing claimed.
+- v2.6 (in progress): `/politicians` list with search and `/politician/:id` portfolio pages (estimated from trades), all House PTRs from this year and last (nightly, incremental), President/VP/cabinet 278-T trades, Crypto tab and `/asset/:sym` pages, crypto/indices in the main search.
+
+In progress: v2.6 politicians (claimed by the first account). Next queued: big-company and VC holdings with source/confidence labels, plus S-1 alerts for backed startups.
 
 Checked live through the Diagnose workflow on Dec 20 2026: news feeds, Fed calendar, BLS schedules, Treasury yield curve, markets, technicals and quant. Not checked yet: FMP and Finnhub, because no key is set yet. If something breaks, add it to `tools/diagnose.py` and run the Diagnose workflow.
 
