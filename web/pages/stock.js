@@ -274,6 +274,11 @@
           { label: 'Value', n: 1, get: r => r.value ? k(r.value) : '—' }, { label: 'Details', get: r => h('a', { href: r.url }, 'Form 4') }],
         'No trades of this kind in the newest Form 4 filings. Buys and sells here are open-market trades; grants, option exercises and tax withholding show under Trades.');
     }));
+    sec(root, 'Companies and VC firms holding it').append(asyncBlock(once('stakes/company', { ticker: t }), d => d.holders.length ? table([
+      { label: 'Holder', get: r => h('a', { href: `/owners/investor/${encodeURIComponent(r.holder)}` }, h('b', {}, r.holder)) },
+      { label: 'How we know', get: r => r.how }, { label: 'Details', get: r => h('span', { class: 'small' }, r.detail) },
+      { label: 'Value', n: 1, get: r => r.value ? k(r.value) : '—' }, { label: 'Confidence', get: r => h('span', { class: 'small muted' }, r.confidence) }], d.holders) :
+      h('p', { class: 'muted' }, 'None of the tracked big companies or VC firms report holding it. ', h('a', { href: '/owners' }, 'See who they do hold ›')), 'Checking company and VC holdings'));
     sec(root, 'Politician activity').append(asyncBlock(once('stock/politicians', { ticker: t, scan: '120' }), d => {
       const b = d.buys_2q || {}, s2 = d.sells_2q || {};
       const range = x => x.trades ? `${k(x.low)}–${k(x.high)}` : '$0';

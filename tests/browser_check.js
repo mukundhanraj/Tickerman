@@ -53,6 +53,12 @@ const { chromium } = require('playwright');
   const polHref = await page.getAttribute('main a[href^="/politician/"]', 'href').catch(() => null);
   if (!polHref) errors.push('politician list has no links'); else await visit(polHref, 'politician', 3500);
   if (polHref) for (const tb of ['Trades', 'Activity']) { await page.click(`main button:text-is("${tb}")`); await page.waitForTimeout(500); }
+  await visit('/owners', 'owners', 2500);
+  if (!(await page.innerText('main')).includes('Anthropic')) errors.push('owners page missing private stakes');
+  await visit('/owners/company/Anthropic', 'owners-company', 2000);
+  if (!(await page.innerText('main')).includes('Amazon')) errors.push('who-owns page missing Amazon');
+  await visit('/owners/investor/Microsoft', 'owners-investor', 2000);
+  await visit('/owners/ipos', 'owners-ipos', 2500);
   await visit('/markets/crypto', 'markets-crypto', 3500);
   if (!(await page.innerText('main')).includes('Litecoin')) errors.push('crypto tab missing coins');
   await visit('/asset/BTC-USD', 'asset-btc', 3500);

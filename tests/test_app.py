@@ -57,7 +57,7 @@ CALLS = [
     ("supply/momentum", {"tickers": "MSFT,NVDA"}),
     ("markets/overview", {"group": "Crypto"}), ("markets/yield-curve", {}), ("stock/technicals", {"ticker": "AAPL"}),
     ("quant/analysis", {"tickers": "AAPL,MSFT"}), ("stock/news", {"ticker": "AAPL"}), ("stock/analyst", {"ticker": "AAPL"}),
-    ("calendar/economy", {}), ("politicians/list", {}), ("politicians/list", {"q": "pel"}),
+    ("calendar/economy", {}), ("politicians/list", {}), ("politicians/list", {"q": "pel"}), ("stakes/overview", {}), ("stakes/company", {"q": "Anthropic"}), ("stakes/ipo-watch", {}),
 ]
 
 
@@ -122,6 +122,7 @@ def check_v2():
     check_v25()
     check_politicians()
     check_officials()
+    check_stakes()
     sc = app.ROUTES["supply/chain"]["fn"](ticker="AAPL")
     kinds = {n["ticker"] or n["name"]: n["kind"] for g in sc["groups"].values() for n in g}
     assert kinds.get("MSFT") == "customer" and kinds.get("NVDA") == "customer", kinds
@@ -167,6 +168,24 @@ def check_politicians():
     first = who["name"].split()[0].lower()
     assert app.ROUTES["politicians/list"]["fn"](q=first)["count"] >= 1, "search by name"
     assert app.ROUTES["politicians/list"]["fn"](q="zzzz")["count"] == 0
+
+
+def check_stakes():
+    from sources import stakes
+    page = ('<div data-company=\'{"name":"Coinbase","tag":"IPO: COIN","status":"Exits"}\'></div>'
+            '<div data-company=\'{"name":"Databricks","status":"Active"}\'></div>')
+    got = stakes.parse_portfolio("a16z", page)
+    assert got[0] == {"name": "Coinbase", "status": "Public", "ticker": "COIN"} and got[1]["name"] == "Databricks", got
+    ld = '{"@type":"ListItem","position":1,"item":{"@type":"Organization","name":"Robinhood","url":"x","description":"IPO/Public. NASDAQ: HOOD"}}'
+    assert stakes.parse_portfolio("jsonld", ld)[0]["ticker"] == "HOOD"
+    ov = app.ROUTES["stakes/overview"]["fn"]()
+    assert any(s["company"] == "Anthropic" for i in ov["investors"] for s in i["private"]), ov
+    who = app.ROUTES["stakes/company"]["fn"](q="Anthropic")
+    assert {r["holder"] for r in who["holders"]} >= {"Amazon", "Alphabet"} and all(r["confidence"] for r in who["holders"]), who
+    inv = app.ROUTES["stakes/investor"]["fn"](id="Microsoft")
+    assert inv["private"] and inv["name"] == "Microsoft", inv
+    assert stakes._same("SPACE EXPLORATION TECHN CORP", "SpaceX") and not stakes._same("Space Coast Bank", "SpaceX")
+    assert stakes._same("Anthropic, PBC", "Anthropic")
 
 
 def check_officials():

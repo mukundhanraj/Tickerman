@@ -306,3 +306,7 @@ ul.news p{margin:4px 0 0;color:var(--mute)}
 .wb{display:grid;grid-template-columns:70px minmax(0,1fr) 56px;align-items:center;gap:10px;font-size:13px}
 .wb .bar{height:8px;border-radius:5px;background:var(--panel2);overflow:hidden}.wb .bar i{display:block;height:100%;background:var(--accent);border-radius:5px}
 .wb span{text-align:right;color:var(--mute)}
+/* owners page */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.pill.good { border-color: var(--good, #2fbf71); color: var(--good, #2fbf71); }
+.warn { color: #e0a43a; }

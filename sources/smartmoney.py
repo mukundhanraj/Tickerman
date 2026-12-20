@@ -124,10 +124,11 @@ def _resolve_investor(inv):
     return best
 
 
-def build_book(progress=lambda s: None):
+def build_book(progress=lambda s: None, investors=None):
+    investors = INVESTORS if investors is None else investors
     out = []
-    for n, inv in enumerate(INVESTORS):
-        progress(f"{inv['firm']} ({n + 1}/{len(INVESTORS)})")
+    for n, inv in enumerate(investors):
+        progress(f"{inv['firm']} ({n + 1}/{len(investors)})")
         picked = _resolve_investor(inv)
         if not picked:
             continue

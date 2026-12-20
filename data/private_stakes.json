@@ -1,0 +1,30 @@
+{
+ "checked": "2026-12-20",
+ "note": "Hand-checked list of stakes in companies that weren't public when the stake was reported. Each line names its source. Percentages are as reported at that date and change with new funding rounds and IPOs.",
+ "stakes": [
+  {"investor": "Amazon", "investor_ticker": "AMZN", "company": "Anthropic", "status": "IPO announced Nov 2026",
+   "stake": "14.7% after the IPO (23.8% if it converted all its notes)", "invested": "About $8 billion from 2023, plus up to $20 billion more committed",
+   "as_of": "2026-11-17", "confidence": "High: Anthropic's own disclosure, as reported", "source": "TechCrunch",
+   "url": "https://techcrunch.com/2026/11/17/amazon-and-google-will-together-own-nearly-30-of-anthropic-after-its-ipo/"},
+  {"investor": "Alphabet", "investor_ticker": "GOOGL", "company": "Anthropic", "status": "IPO announced Nov 2026",
+   "stake": "13.7% after the IPO (non-voting shares)", "invested": "Up to $40 billion more committed in April 2026, plus $10 billion in the IPO private placement",
+   "as_of": "2026-11-17", "confidence": "High: Anthropic's own disclosure, as reported", "source": "TechCrunch",
+   "url": "https://techcrunch.com/2026/11/17/amazon-and-google-will-together-own-nearly-30-of-anthropic-after-its-ipo/"},
+  {"investor": "Nvidia", "investor_ticker": "NVDA", "company": "Anthropic", "status": "IPO announced Nov 2026",
+   "stake": "Not disclosed", "invested": "$10 billion of non-voting stock in the IPO private placement",
+   "as_of": "2026-11-17", "confidence": "Medium: amount reported, stake size not", "source": "TechCrunch",
+   "url": "https://techcrunch.com/2026/11/17/amazon-and-google-will-together-own-nearly-30-of-anthropic-after-its-ipo/"},
+  {"investor": "Microsoft", "investor_ticker": "MSFT", "company": "Anthropic", "status": "IPO announced Nov 2026",
+   "stake": "Not disclosed", "invested": "$5 billion committed in late 2025, and part of the IPO private placement",
+   "as_of": "2026-06-04", "confidence": "Medium: amount reported, stake size not", "source": "Fortune",
+   "url": "https://fortune.com/2026/06/04/amazon-google-billions-anthropic-ipo/"},
+  {"investor": "Microsoft", "investor_ticker": "MSFT", "company": "OpenAI", "status": "Private",
+   "stake": "About 27% of OpenAI Group PBC (worth about $135 billion then)", "invested": "See source",
+   "as_of": "2025-10-28", "confidence": "High: announced by both companies", "source": "Microsoft",
+   "url": "https://blogs.microsoft.com/blog/2025/10/28/the-next-chapter-of-the-microsoft-openai-partnership/"},
+  {"investor": "Alphabet", "investor_ticker": "GOOGL", "company": "SpaceX", "status": "Now in Alphabet's 13F (listed)",
+   "stake": "6.11% at the end of 2025", "invested": "About $900 million in 2015 (with Fidelity)",
+   "as_of": "2025-12-31", "confidence": "High: state filing, as reported", "source": "Bloomberg",
+   "url": "https://www.bloomberg.com/news/articles/2026-04-15/alphabet-poised-for-100-billion-windfall-on-spacex-investment"}
+ ]
+}

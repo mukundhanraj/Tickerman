@@ -32,7 +32,7 @@ jobs:
         run: |
           git config user.name "tickerman-data-bot"
           git config user.email "tickerman-data-bot@users.noreply.github.com"
-          for f in data/market.json data/superinvestors_book.json data/politicians.json; do [ -f "$f" ] && git add "$f"; done; true
+          for f in data/market.json data/superinvestors_book.json data/politicians.json data/stakes_book.json data/vc_portfolios.json; do [ -f "$f" ] && git add "$f"; done; true
           git diff --cached --quiet && exit 0
           git commit -m "Nightly data $(date -u +%F)"
           git pull --rebase

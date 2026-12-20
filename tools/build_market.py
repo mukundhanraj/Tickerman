@@ -16,7 +16,7 @@ load_sources()
 from sources import market, smartmoney  # noqa: E402
 
 t0 = time.time()
-only = sys.argv[1:] or ["market", "investors", "politicians"]
+only = sys.argv[1:] or ["market", "investors", "politicians", "stakes"]
 if "market" in only:
     t = market.build_table(lambda s: print("market:", s, flush=True))
     (ROOT / "data" / "market.json").write_text(json.dumps(t, separators=(",", ":")), encoding="utf-8")
@@ -33,3 +33,17 @@ if "politicians" in only:
     except Exception as exc:  # keep the other files even if the House site is down
         print("politicians failed:", exc)
 print(f"done in {time.time() - t0:.0f}s")
+if "stakes" in only:
+    from sources import stakes
+    try:
+        sb = stakes.build_book(lambda s: print("stakes:", s, flush=True))
+        (ROOT / "data" / "stakes_book.json").write_text(json.dumps(sb, separators=(",", ":")), encoding="utf-8")
+        print(f"stakes_book.json: {len(sb['investors'])} companies and VC firms")
+    except Exception as exc:
+        print("stakes book failed:", exc)
+    try:
+        vc = stakes.build_vc(lambda s: print("vc:", s, flush=True))
+        (ROOT / "data" / "vc_portfolios.json").write_text(json.dumps(vc, separators=(",", ":")), encoding="utf-8")
+        print(f"vc_portfolios.json: {len(vc['firms'])} firms")
+    except Exception as exc:
+        print("vc portfolios failed:", exc)

@@ -236,9 +236,9 @@
       state.live ? h('span', {}, h('b', {}, 'Live'), ` · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)
         : h('span', {}, h('b', {}, 'Preview')));
   }
-  const NAV = [['stock', 'Stock'], ['markets', 'Markets'], ['politicians', 'Politicians'], ['compare', 'Compare'], ['screener', 'Screener'], ['quant', 'Quant'], ['supply', 'Supply chain'], ['calendar', 'Calendar'], ['smart', 'Smart money'], ['portfolio', 'Portfolio']];
+  const NAV = [['stock', 'Stock'], ['markets', 'Markets'], ['politicians', 'Politicians'], ['owners', 'Who owns what'], ['compare', 'Compare'], ['screener', 'Screener'], ['quant', 'Quant'], ['supply', 'Supply chain'], ['calendar', 'Calendar'], ['smart', 'Smart money'], ['portfolio', 'Portfolio']];
   const STOCK_TABS = [['overview', 'Overview', '▤'], ['score', 'Score', '◎'], ['financials', 'Financials', '▦'], ['holdings', 'Holdings', '◉'], ['shorts', 'Shorts', '↘'], ['events', 'Events', '⚑'], ['dcf', 'DCF calculator', 'Σ']];
-  const TOOLS = [['markets', 'Markets', '◷'], ['markets/crypto', 'Crypto', '₿'], ['politicians', 'Politicians', '⚑'], ['compare', 'Compare', '⇄'], ['screener', 'Screener', '≡'], ['quant', 'Quant tools', '∑'], ['supply', 'Supply chain', '⋔'], ['calendar', 'Calendar', '▣'], ['smart', 'Smart money', '♦'], ['portfolio', 'Portfolio', '◫']];
+  const TOOLS = [['markets', 'Markets', '◷'], ['markets/crypto', 'Crypto', '₿'], ['politicians', 'Politicians', '⚑'], ['owners', 'Who owns what', '◈'], ['owners/ipos', 'IPO watch', '✦'], ['compare', 'Compare', '⇄'], ['screener', 'Screener', '≡'], ['quant', 'Quant tools', '∑'], ['supply', 'Supply chain', '⋔'], ['calendar', 'Calendar', '▣'], ['smart', 'Smart money', '♦'], ['portfolio', 'Portfolio', '◫']];
   const lastTicker = () => { try { return localStorage.getItem('gains.lastTicker') || 'AAPL'; } catch { return 'AAPL'; } };
   let builtFor = null;
   function buildNav() {
