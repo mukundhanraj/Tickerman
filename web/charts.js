@@ -77,7 +77,10 @@
   const scoreColor = s => s == null ? 'var(--mute)' : s >= 3.5 ? 'var(--good)' : s >= 2.5 ? 'var(--watch)' : 'var(--bad)';
   function scoreHistory(points, key, opts = {}) {
     const pts = points.filter(p => p.price != null);
-    return svgBox('', opts.label || 'Score history', 240, (svg, el, W, H) => {
+    const rated = pts.filter(p => p[key] != null).length;
+    const note = !pts.length ? '' : !rated ? h('p', { class: 'note' }, h('b', {}, 'No scores yet. '), opts.empty || 'Past quarters are scored against industry peers, and the peer data has not been built yet, so the line is grey. The colours appear once it is ready.')
+      : rated < pts.length ? h('p', { class: 'small muted' }, 'Grey points are quarters that could not be rated.') : '';
+    const svg = svgBox('', opts.label || 'Score history', 240, (svg, el, W, H) => {
       if (pts.length < 2) { const t = el('text', { x: 8, y: 20 }); t.textContent = 'Not enough history (needs share prices)'; return; }
       const padL = 60, padR = 10, padT = 8, padB = 22;
       let lo = Math.min(...pts.map(p => p.price)), hi = Math.max(...pts.map(p => p.price));
@@ -90,6 +93,7 @@
       const a = el('text', { x: padL, y: H - 4 }); a.textContent = pts[0].end.slice(0, 7);
       const b = el('text', { x: W - padR, y: H - 4, 'text-anchor': 'end' }); b.textContent = pts[pts.length - 1].end.slice(0, 7);
     });
+    return note ? h('div', {}, note, svg) : svg;
   }
 
   // 5-year band: the stock's own range of a multiple, percentile ticks, and where today sits

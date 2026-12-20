@@ -170,7 +170,7 @@
         h('div', { class: 'sc-top' }, h('div', { class: `big ${cls(s.overall)}` }, s.overall ?? '—', h('span', { class: 'of' }, ' / 5')),
           h('div', {}, h('span', { class: `badge ${cls(s.overall) === 'neutral' ? '' : cls(s.overall)}` }, s.label), h('div', { class: 'small muted' }, `Peers: ${s.peers}`))),
         scoreRows(s, t), h('p', { class: 'small muted' }, s.peer_note || '')),
-      panel('Score history', '', tabs(keys.map(([id, label]) => ({ id, label })), k => histBox.replaceChildren(scoreHistory(ov.score_history || [], k, { label: 'Price coloured by score' }))), histBox,
+      panel('Score history', '', tabs(keys.map(([id, label]) => ({ id, label })), k => histBox.replaceChildren(scoreHistory(ov.score_history || [], k, { label: 'Price coloured by score', empty: ov.market_ready ? 'This company has too few peers with data to rate past quarters, so the line is grey.' : undefined }))), histBox,
         h('p', { class: 'small muted' }, 'The line is the share price at each quarter end, green when the score was 3.5 or more, amber from 2.5, red below. Past quarters are rated against today\'s peer group, so this shows how the company has changed rather than how it ranked at the time.'))),
       h('div', { style: 'height:16px' }));
     for (const [id, c] of Object.entries(s.categories)) {
