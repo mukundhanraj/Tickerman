@@ -1,0 +1,21 @@
+# Deploys every push to main through a Vercel Deploy Hook. Vercel's Hobby plan blocks git deploys of commits whose
+# author isn't on the Vercel project (commits made from Claude sessions or bots); Muku chose a Deploy Hook (Dec 20 2026).
+# Needs the repository secret VERCEL_DEPLOY_HOOK (Vercel > Project > Settings > Git > Deploy Hooks).
+name: Deploy to Vercel
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+concurrency:
+  group: vercel-deploy
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "No VERCEL_DEPLOY_HOOK secret set; skipping."; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Deploy requested."

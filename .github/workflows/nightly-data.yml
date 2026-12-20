@@ -1,5 +1,6 @@
 # Rebuilds the market table and famous-investor holdings every night, then commits them.
-# Vercel redeploys the site automatically after the commit. Needs one repository secret:
+# Vercel's Hobby plan blocks git deploys of commits by authors who aren't on the Vercel project (this bot included),
+# so the last step asks Vercel to deploy through a Deploy Hook (repository secret VERCEL_DEPLOY_HOOK). Also needs:
 # GAINS_CONTACT_EMAIL (Settings > Secrets and variables > Actions), because the SEC asks tools to identify themselves.
 name: Nightly data
 on:
@@ -34,3 +35,10 @@ jobs:
           git commit -m "Nightly data $(date -u +%F)"
           git pull --rebase
           git push
+      - name: Ask Vercel to deploy the new data
+        if: always()
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "No VERCEL_DEPLOY_HOOK secret set; skipping."; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Deploy requested."

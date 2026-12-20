@@ -3,9 +3,10 @@
 Tickerman is Muku's personal stock-research website, built in the style of StockNest. It is for personal use only and runs on free tiers. Two Claude accounts work on this repo. **Pull before you start, push small commits often, and keep this file current** (update "Status" when you finish something).
 
 ## Workflow between the two accounts
-- Run `git pull --rebase origin main` first. Commit straight to `main` in small commits, then push with `git pull -q --rebase origin main && git push origin HEAD:main`. Vercel redeploys on every push.
+- Run `git pull --rebase origin main` first. Commit straight to `main` in small commits, then push with `git pull -q --rebase origin main && git push origin HEAD:main`. Each push deploys through the Deploy Hook workflow (see below).
 - Before starting a feature, check "In progress" below. Claim it by editing this file and pushing that change first, so the other account doesn't build the same thing.
 - Commit author: `-c user.name="Muku" -c user.email="31735733+Mukundhan1@users.noreply.github.com"`. Don't put model names in commits.
+- Deploys: Vercel Hobby blocks git deploys of commits whose author isn't on the Vercel project (the Claude sessions' `Mukundhan1` identity and the nightly bot). Muku chose a Deploy Hook: `.github/workflows/deploy.yml` deploys every push to main through it (repo secret `VERCEL_DEPLOY_HOOK`), and the nightly workflow calls it too. Blocked entries still show in Vercel; ignore them. Trigger a deploy by hand with `gh api -X POST repos/mukundhanraj/Tickerman/actions/workflows/deploy.yml/dispatches -f ref=main`.
 
 ## Muku's rules
 - Use free data sources only and stay on free tiers (Vercel Hobby, Upstash free). Personal use only.
