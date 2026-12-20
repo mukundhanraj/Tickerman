@@ -448,7 +448,9 @@
           h('div', { class: 'small ' + (tg?.upside > 0 ? 'good' : 'bad') }, tg?.upside != null ? `${fmt.signed(tg.upside, 1, '%')} from $${fmt.num(d.price, 2)}` : '')),
         h('div', {}, h('div', { class: 'lbl' }, `Forward EPS${d.forward_year ? ' (FY' + d.forward_year + ')' : ''}`), h('b', {}, d.forward_eps != null ? '$' + fmt.num(d.forward_eps, 2) : '—')),
         h('div', {}, h('div', { class: 'lbl' }, 'Forward P/E'), h('b', {}, d.forward_pe != null ? x(d.forward_pe) : '—'), h('div', { class: 'small muted' }, 'price ÷ next year\'s expected EPS')));
-      wrap.append(panel('What analysts expect', '', cards));
+      wrap.append(panel('What analysts expect', '', cards,
+        !r ? h('p', { class: 'small muted' }, 'Ratings: add a free ', h('a', { href: 'https://finnhub.io/register' }, 'Finnhub key'), ' (FINNHUB_API_KEY in Vercel) to see buy/hold/sell counts.') : '',
+        !tg ? h('p', { class: 'small muted' }, 'Price targets are only sold by paid data plans now (FMP, Alpha Vantage and Finnhub all moved them to paid tiers), so this stays empty on free keys.') : ''));
       const row = h('div', { class: 'panels' });
       if (tg && tg.targetLow && tg.targetHigh) {
         const lo = Math.min(tg.targetLow, d.price || tg.targetLow), hi = Math.max(tg.targetHigh, d.price || tg.targetHigh), pos = v => ((v - lo) / ((hi - lo) || 1) * 100).toFixed(1) + '%';
@@ -470,7 +472,7 @@
           barChart(d.estimates.map(e => ({ x: e.date.slice(0, 4), y: e.eps, f: e.date >= new Date().toISOString().slice(0, 10) })), { label: 'EPS estimates', height: 150, format: v => '$' + fmt.num(v, 2), xlen: 4 }),
           table([{ label: 'Fiscal year', get: e => e.date.slice(0, 4) }, { label: 'EPS', n: 1, get: e => e.eps != null ? '$' + fmt.num(e.eps, 2) : '—' },
             { label: 'EPS range', n: 1, get: e => e.eps_low != null ? `$${fmt.num(e.eps_low, 2)} – $${fmt.num(e.eps_high, 2)}` : '—' },
-            { label: 'Revenue', n: 1, get: e => money(e.revenue) }, { label: 'P/E at today\'s price', n: 1, get: e => d.price && e.eps > 0 ? x(d.price / e.eps) : '—' }, { label: 'Analysts', n: 1, get: e => e.analysts ?? '—' }], d.estimates)));
+            { label: 'Revenue', n: 1, get: e => money(e.revenue) }, { label: 'EPS 90 days ago', n: 1, get: e => e.eps_90d != null ? h('span', { class: e.eps > e.eps_90d ? 'good' : e.eps < e.eps_90d ? 'bad' : '' }, '$' + fmt.num(e.eps_90d, 2)) : '—' }, { label: 'P/E at today\'s price', n: 1, get: e => d.price && e.eps > 0 ? x(d.price / e.eps) : '—' }, { label: 'Analysts', n: 1, get: e => e.analysts ?? '—' }], d.estimates)));
       }
       if (d.errors && d.errors.length) wrap.append(h('p', { class: 'small muted' }, 'Some parts did not load: ' + d.errors.join(' · '), !d.keys?.alphavantage ? h('span', {}, ' Tip: a free ', h('a', { href: 'https://www.alphavantage.co/support/#api-key' }, 'Alpha Vantage key'), ' (ALPHAVANTAGE_API_KEY in Vercel) covers every US stock.') : ''));
       if (d.sources && d.sources.length) wrap.append(h('p', { class: 'small muted' }, 'Analyst data from ' + d.sources.join(', ') + '.'));

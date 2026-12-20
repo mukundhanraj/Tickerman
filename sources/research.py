@@ -229,7 +229,8 @@ def _alphavantage(t, price, out):
                 out["forward_eps"] = price / fpe
         out["sources"].append("Alpha Vantage")
     except Exception as exc:
-        out["errors"].append(f"Alpha Vantage overview: {str(exc)[:120]}")
+        if "premium" not in str(exc):  # OVERVIEW became premium-only in late 2026; estimates are still free
+            out["errors"].append(f"Alpha Vantage overview: {str(exc)[:120]}")
     try:
         est = call("EARNINGS_ESTIMATES").get("estimates") or []
         rows = []
@@ -238,11 +239,14 @@ def _alphavantage(t, price, out):
                 continue
             rows.append({"date": e.get("date", ""), "eps": _num(e.get("eps_estimate_average")), "eps_low": _num(e.get("eps_estimate_low")),
                          "eps_high": _num(e.get("eps_estimate_high")), "revenue": _num(e.get("revenue_estimate_average")),
-                         "analysts": int(_num(e.get("eps_estimate_analyst_count")) or 0) or None})
+                         "analysts": int(_num(e.get("eps_estimate_analyst_count")) or 0) or None,
+                         "eps_30d": _num(e.get("eps_estimate_average_30_days_ago")), "eps_90d": _num(e.get("eps_estimate_average_90_days_ago"))})
         rows.sort(key=lambda r: r["date"])
         if rows:
             out["estimates"] = rows
-            future = [r for r in rows if r["date"] >= date.today().isoformat() and r["eps"]]
+            out["sources"].append("Alpha Vantage") if "Alpha Vantage" not in out["sources"] else None
+            # "forward" = the first fiscal year that still has more than 3 months to run (so in December it's next year)
+            future = [r for r in rows if r["date"] > (date.today() + timedelta(days=90)).isoformat() and r["eps"]]
             if future:
                 out["forward_eps"] = future[0]["eps"]
                 out["forward_year"] = future[0]["date"][:4]
