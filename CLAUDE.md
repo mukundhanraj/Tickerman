@@ -47,7 +47,7 @@ Tickerman is Muku's personal stock-research website, built in the style of Stock
 - FRED's `fredgraph.csv` download answers 403 to datacenter servers after a few calls (seen on GitHub runners, probably Vercel too). With `FRED_API_KEY` set, `macro._fred_raw` uses the official API instead. The yield curve uses the US Treasury's own daily CSV (home.treasury.gov), which needs no key.
 - BLS: the `.ics` calendar only covers the current year. The per-release schedule pages (`/schedule/news_release/cpi.htm`, empsit, ppi, jolts, eci) already list next year's dates.
 - India UPI category data has no API: it's kept as monthly CSVs in `data/upi_mcc/`.
-- Analyst data: FMP's free plan returns HTTP 402 for most tickers (seen for LLY), and Yahoo quoteSummary needs a crumb/cookie (not allowed), so Alpha Vantage is the main free source. Diagnose reads the keys from repo secrets of the same names, if Muku adds them.
+- Analyst data: FMP's free plan returns HTTP 402 for most tickers (seen for LLY), and Yahoo quoteSummary needs a crumb/cookie (not allowed), so Alpha Vantage EARNINGS_ESTIMATES (still free, 1 request a second) gives forward EPS and P/E. Its OVERVIEW (targets, rating counts) answered "premium endpoint" on Dec 20 2026. Ratings come from Finnhub recommendation trends. No free price-target source is known. Diagnose reads the keys from repo secrets of the same names, if Muku adds them.
 - Earnings call transcripts have no free legitimate source, so link to company IR pages instead.
 
 ## Status
