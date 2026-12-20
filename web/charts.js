@@ -47,20 +47,23 @@
     return svgBox('', opts.label, opts.height || 260, (svg, el, W, H) => {
       const all = series.flatMap(s => s.points.filter(p => p.y != null && !isNaN(p.y)));
       if (all.length < 2) { const t = el('text', { x: 8, y: 20 }); t.textContent = 'Not enough data'; return; }
-      const xs = [...new Set(all.map(p => p.x))].sort();
+      const xs = opts.order || [...new Set(all.map(p => p.x))].sort();
       const padL = 60, padR = 10, padT = 8, padB = 22;
       let lo = Math.min(...all.map(p => p.y)), hi = Math.max(...all.map(p => p.y));
       if (opts.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      if (opts.lo != null) lo = opts.lo; if (opts.hi != null) hi = opts.hi;
       if (lo === hi) { lo -= 1; hi += 1; }
       const X = x => padL + (xs.indexOf(x) / Math.max(1, xs.length - 1)) * (W - padL - padR);
       const Y = v => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
       for (const v of [lo, (lo + hi) / 2, hi]) { el('line', { x1: padL, x2: W - padR, y1: Y(v), y2: Y(v), stroke: 'var(--line)' }); const t = el('text', { x: padL - 6, y: Y(v) + 4, 'text-anchor': 'end' }); t.textContent = (opts.format || fmt.num)(v); }
       const a = el('text', { x: padL, y: H - 4 }); a.textContent = xs[0].slice(0, 7);
       const b = el('text', { x: W - padR, y: H - 4, 'text-anchor': 'end' }); b.textContent = xs[xs.length - 1].slice(0, 7);
+      for (const g of opts.guides || []) { el('line', { x1: padL, x2: W - padR, y1: Y(g.y), y2: Y(g.y), stroke: g.color || 'var(--mute)', 'stroke-dasharray': '4 4' }); }
       for (const s of series) {
         const p = s.points.filter(q => q.y != null && !isNaN(q.y));
         if (!p.length) continue;
-        el('path', { d: p.map((q, i) => `${i ? 'L' : 'M'}${X(q.x).toFixed(1)},${Y(q.y).toFixed(1)}`).join(''), fill: 'none', stroke: s.color, 'stroke-width': 2 });
+        el('path', { d: p.map((q, i) => `${i ? 'L' : 'M'}${X(q.x).toFixed(1)},${Y(q.y).toFixed(1)}`).join(''), fill: 'none', stroke: s.color, 'stroke-width': s.width || 2, 'stroke-dasharray': s.dash || '' });
+        if (opts.dots) p.forEach(q => el('circle', { cx: X(q.x), cy: Y(q.y), r: 3.5, fill: s.color }));
       }
       const hit = el('rect', { x: padL, y: 0, width: Math.max(0, W - padL - padR), height: H, fill: 'transparent' });
       const cur = el('line', { y1: padT, y2: H - padB, stroke: 'var(--mute)', opacity: 0 });
@@ -128,5 +131,35 @@
       opts.left != null || opts.right != null ? h('div', { class: 'v-ends' }, h('span', { class: 'good' }, opts.left ?? ''), h('span', { class: 'bad' }, opts.right ?? '')) : '');
   }
 
-  Object.assign(Tickerman, { barChart, multiLine, scoreHistory, scoreColor, bandBar, rating, verdictBar });
+  // scatter: points [[x, y]], optional fitted line y = a + b x
+  function scatter(points, opts = {}) {
+    return svgBox('', opts.label || 'Scatter', opts.height || 300, (svg, el, W, H) => {
+      if (points.length < 3) { const t = el('text', { x: 8, y: 20 }); t.textContent = 'Not enough data'; return; }
+      const padL = 52, padR = 10, padT = 8, padB = 28;
+      const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+      const q = (a, f) => { const s2 = [...a].sort((m, n) => m - n); return s2[Math.floor(f * (s2.length - 1))]; };
+      const xlo = q(xs, 0.005), xhi = q(xs, 0.995), ylo = q(ys, 0.005), yhi = q(ys, 0.995);
+      const X = v => padL + (Math.max(xlo, Math.min(xhi, v)) - xlo) / ((xhi - xlo) || 1) * (W - padL - padR);
+      const Y = v => padT + (1 - (Math.max(ylo, Math.min(yhi, v)) - ylo) / ((yhi - ylo) || 1)) * (H - padT - padB);
+      if (xlo < 0 && xhi > 0) el('line', { x1: X(0), x2: X(0), y1: padT, y2: H - padB, stroke: 'var(--line)' });
+      if (ylo < 0 && yhi > 0) el('line', { x1: padL, x2: W - padR, y1: Y(0), y2: Y(0), stroke: 'var(--line)' });
+      for (const v of [ylo, yhi]) { const t = el('text', { x: padL - 6, y: Y(v) + 4, 'text-anchor': 'end' }); t.textContent = fmt.num(v, 1) + '%'; }
+      for (const v of [xlo, xhi]) { const t = el('text', { x: X(v), y: H - 10, 'text-anchor': v === xlo ? 'start' : 'end' }); t.textContent = fmt.num(v, 1) + '%'; }
+      if (opts.xlabel) { const t = el('text', { x: (W + padL) / 2, y: H - 10, 'text-anchor': 'middle' }); t.textContent = opts.xlabel; }
+      for (const [a, b] of points) el('circle', { cx: X(a), cy: Y(b), r: 2.5, fill: 'var(--accent)', opacity: 0.45 });
+      if (opts.fit) { const [a, b] = opts.fit; el('line', { x1: X(xlo), y1: Y(a + b * xlo), x2: X(xhi), y2: Y(a + b * xhi), stroke: 'var(--ink)', 'stroke-width': 2 }); }
+    });
+  }
+
+  // tiny inline sparkline (no axes)
+  function spark(values, opts = {}) {
+    const v = values.filter(x => x != null);
+    return svgBox('spark', opts.label || 'Trend', opts.height || 28, (svg, el, W, H) => {
+      if (v.length < 2) return;
+      const lo = Math.min(...v), hi = Math.max(...v), X = i => i / (v.length - 1) * (W - 2) + 1, Y = y => 2 + (1 - (y - lo) / ((hi - lo) || 1)) * (H - 4);
+      el('path', { d: v.map((y, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(y).toFixed(1)}`).join(''), fill: 'none', stroke: v[v.length - 1] >= v[0] ? 'var(--good)' : 'var(--bad)', 'stroke-width': 1.6 });
+    });
+  }
+
+  Object.assign(Tickerman, { scatter, spark, barChart, multiLine, scoreHistory, scoreColor, bandBar, rating, verdictBar });
 })();

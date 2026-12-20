@@ -73,6 +73,17 @@ tests/            offline tests: python3 tests/test_app.py, then node tests/brow
 Not investment advice. Data can be revised by its publishers.
 
 
+## Markets, technicals, quant, news, analysts and the economic calendar (v2.5)
+- **Markets** (`/markets`): indices, crypto, forex, commodities and futures from Yahoo's free chart data, plus the US Treasury yield curve and 10y-2y spread from FRED.
+- **Stock tabs**: *Technicals* (RSI, MACD, 20/50/200-day averages, Bollinger Bands, worked out from daily prices), *News* (Yahoo Finance and Google News feeds), and *Analysts*.
+- **Quant** (`/quant`): correlation matrix, yearly return, volatility, Sharpe, worst fall, beta and a regression between two tickers.
+- **Calendar → Economy**: Fed rate decisions (from the Fed's own calendar) and BLS releases (CPI, jobs, PPI, JOLTS).
+- Optional free keys switch on more. Add them in Vercel → Settings → Environment Variables, then redeploy:
+  - `FMP_API_KEY` (financialmodelingprep.com): analyst price targets, ratings, forward EPS and forward P/E.
+  - `FINNHUB_API_KEY` (finnhub.io): rating trend and more news.
+  - `FRED_API_KEY` (fred.stlouisfed.org): GDP, PCE, retail sales and other release dates in the economic calendar.
+- Earnings call transcripts have no free source we may use, so the News tab links to the company's investor-relations page.
+
 ## Sign in with Google (optional, free)
 
 Signing in saves your portfolio, watchlist, stars and screener settings to your own database, so they are there on any device.

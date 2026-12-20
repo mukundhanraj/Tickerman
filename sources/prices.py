@@ -17,7 +17,11 @@ RANGES = {"1d": 1, "5d": 7, "1m": 31, "6m": 183, "ytd": None, "1y": 366, "5y": 1
 
 
 def _yahoo_symbol(t):
-    return t.upper().replace(".", "-")
+    import urllib.parse
+    t = t.upper()
+    if not any(c in t for c in "=^") and not t.endswith(".NYB"):   # BRK.B -> BRK-B, but leave EURUSD=X, GC=F, ^GSPC and DX-Y.NYB alone
+        t = t.replace(".", "-")
+    return urllib.parse.quote(t, safe="=-.")
 
 
 def _yahoo(ticker):

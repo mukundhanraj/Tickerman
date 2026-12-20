@@ -51,16 +51,12 @@ Done:
 - v2.1: Tickerman rename and UI.
 - v2.2: portfolio risk score and forecast.
 - v2.3: Google sign-in sync.
-- v2.4: Congress trades, FINRA fix, Holdings Trades/Buys/Sells tabs, supply-chain flowchart `/supply/:ticker`.
+- v2.4: Congress trades (the nightly run read 495 House reports with 7,497 trades), FINRA fix, Holdings Trades/Buys/Sells tabs, supply-chain flowchart `/supply/:ticker`.
 
-In progress (v2.5, started by account 1):
-- `sources/markets.py` is written but not yet tested or wired: `markets/overview` (indices, crypto, forex, commodities, futures via Yahoo), `markets/yield-curve` (FRED), `stock/technicals` (SMA/EMA/MACD/RSI/Bollinger) and `quant/analysis` (correlation, beta, regression, drawdown).
-- Still to do in v2.5:
-  - `stock/news` (Yahoo + Google News RSS, Finnhub if keyed).
-  - `stock/analyst` (FMP/Finnhub targets, ratings, forward EPS and forward P/E).
-  - `calendar/economy` (Fed FOMC page, plus FRED release dates if keyed).
-  - Pages: /markets, /quant, and stock tabs Technicals, News and Analysts.
-  - A calendar Economy tab.
-  - Tests, VERSION 2.5 and a README update.
+- v2.5: `sources/markets.py` (markets/overview, markets/yield-curve, stock/technicals, quant/analysis) and `sources/research.py` (stock/news, stock/analyst, calendar/economy). Pages `/markets`, `/quant`, stock tabs Analysts/Technicals/News, and the calendar Economy tab. Analyst data stays off until `FMP_API_KEY`/`FINNHUB_API_KEY` are set; the economic calendar adds FRED releases with `FRED_API_KEY`.
+
+In progress: nothing claimed.
+
+Not yet checked against live data (the container can't reach these hosts): Yahoo/Google News RSS, the Fed calendar page HTML (regex in `research._fomc`), the BLS .ics file, and the FMP "stable" endpoints. If one breaks, add it to `tools/diagnose.py` and run the Diagnose workflow.
 
 Backlog / ideas: free AI summaries (Ollama or Gemini free key), live EU funding calls, alerts.

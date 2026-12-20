@@ -228,6 +228,40 @@ def route(url, body):
         return EIGHT_K
     if url.endswith("annual10k.htm"):
         return ANNUAL_10K
+    if "feeds.finance.yahoo.com" in url or "news.google.com/rss" in url:
+        g = "google" in url
+        items = "".join(f"<item><title>Apple story {i}{' - Reuters' if g else ''}</title><link>https://example.com/{i}</link>"
+                        f"<pubDate>Fri, 1{i} Dec 2026 14:00:00 GMT</pubDate>{'<source url=\"https://reuters.com\">Reuters</source>' if g else ''}"
+                        f"<description>Text {i}</description></item>" for i in range(5))
+        return f"<?xml version=\"1.0\"?><rss><channel>{items}</channel></rss>"
+    if "finnhub.io/api/v1/company-news" in url:
+        return json.dumps([{"headline": "Apple story 1", "url": "https://x/1", "source": "Dup", "datetime": 1765900000},
+                           {"headline": "Finnhub only", "url": "https://x/2", "source": "CNBC", "datetime": 1766000000, "summary": "s"}])
+    if "finnhub.io/api/v1/stock/recommendation" in url:
+        return json.dumps([{"period": "2026-12-01", "strongBuy": 10, "buy": 20, "hold": 8, "sell": 1, "strongSell": 0}])
+    if "financialmodelingprep.com/stable/price-target-consensus" in url:
+        return json.dumps([{"symbol": "AAPL", "targetHigh": 400, "targetLow": 200, "targetConsensus": 300, "targetMedian": 305}])
+    if "financialmodelingprep.com/stable/grades-consensus" in url:
+        return json.dumps([{"symbol": "AAPL", "strongBuy": 5, "buy": 25, "hold": 10, "sell": 2, "strongSell": 0, "consensus": "Buy"}])
+    if "financialmodelingprep.com/stable/analyst-estimates" in url:
+        y = date.today().year
+        return json.dumps([{"symbol": "AAPL", "date": f"{y + k}-09-27", "epsAvg": 8 + k, "epsLow": 7 + k, "epsHigh": 9 + k,
+                            "revenueAvg": 4.2e11 + k * 2e10, "numAnalystsEps": 30} for k in (-1, 0, 1, 2)])
+    if "federalreserve.gov/monetarypolicy/fomccalendars" in url:
+        y = date.today().year
+        def panel(yr, pairs):
+            return f"<h4><a>{yr} FOMC Meetings</a></h4>" + "".join(
+                f'<div class="fomc-meeting__month col-xs-5"><strong>{m}</strong></div><div class="fomc-meeting__date col-xs-4">{d}</div>' for m, d in pairs)
+        return panel(y + 1, [("January", "26-27"), ("March", "16-17*"), ("Apr/May", "30-1")]) + panel(y, [("December", "8-9*")])
+    if "bls.gov/schedule/news_release/bls.ics" in url:
+        t = date.today()
+        evs = [(t + timedelta(days=5), "Consumer Price Index"), (t + timedelta(days=12), "Employment Situation"), (t + timedelta(days=3), "County Employment and Wages")]
+        return "BEGIN:VCALENDAR\n" + "".join(f"BEGIN:VEVENT\nDTSTART:{d:%Y%m%d}T0830\nSUMMARY:{n}\nEND:VEVENT\n" for d, n in evs) + "END:VCALENDAR"
+    if "api.stlouisfed.org/fred/releases/dates" in url:
+        t = date.today()
+        return json.dumps({"release_dates": [{"release_id": 53, "release_name": "Gross Domestic Product", "date": (t + timedelta(days=8)).isoformat()},
+                                             {"release_id": 10, "release_name": "Consumer Price Index", "date": (t + timedelta(days=5)).isoformat()},
+                                             {"release_id": 99, "release_name": "Some Minor Thing", "date": (t + timedelta(days=2)).isoformat()}]})
     return None
 
 

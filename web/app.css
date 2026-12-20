@@ -279,3 +279,20 @@ nav#nav a{flex:none}
 nav#nav{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;justify-content:safe center}
 nav#nav::-webkit-scrollbar{display:none}
 @media(max-width:1300px) and (min-width:761px){nav#nav a{padding:8px 9px;font-size:14px}}
+
+/* v2.5: markets, quant, news, analysts */
+svg.spark{width:110px;height:28px}
+table.heat td,table.heat th{padding:6px 10px;text-align:center}
+table.heat th{font-weight:650}
+ul.news{list-style:none;margin:0;padding:0}
+ul.news li{padding:10px 0;border-bottom:1px solid var(--line)}
+ul.news li:last-child{border-bottom:0}
+ul.news a{font-weight:600}
+ul.news p{margin:4px 0 0;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px}
+.trange .bar{position:relative;height:10px;border-radius:6px;background:var(--panel2);margin:22px 0 14px}
+.trange .span{position:absolute;top:0;bottom:0;background:var(--accent-bg);border-radius:6px}
+.trange .now,.trange .avg{position:absolute;top:-6px;width:3px;height:22px;border-radius:2px;transform:translateX(-50%)}
+.trange .now{background:var(--ink)}.trange .avg{background:var(--accent)}
+.pill .x{background:none;border:0;color:inherit;cursor:pointer;padding:0 0 0 2px;font-size:14px}

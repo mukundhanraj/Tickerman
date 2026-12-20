@@ -1,9 +1,9 @@
 /* One stock: /stock/LLY/overview, /score, /financials, /holdings, /shorts, /events, /dcf */
 (function () {
   const G = Tickerman;
-  const { h, fmt, api, load, starBtn, table, tabs, barChart, multiLine, lineChart, scoreHistory, bandBar, rating, verdictBar, go } = G;
+  const { h, fmt, api, load, starBtn, table, tabs, barChart, multiLine, scatter, lineChart, scoreHistory, bandBar, rating, verdictBar, go } = G;
   const TABS = [['overview', 'Overview'], ['score', 'Score'], ['financials', 'Financials'], ['holdings', 'Holdings'],
-    ['shorts', 'Shorts'], ['events', 'Events'], ['dcf', 'DCF']];
+    ['analysts', 'Analysts'], ['technicals', 'Technicals'], ['news', 'News'], ['shorts', 'Shorts'], ['events', 'Events'], ['dcf', 'DCF']];
   const cache = {};
   const once = (path, params) => { const k = path + JSON.stringify(params); return cache[k] || (cache[k] = api(path, params).catch(e => { delete cache[k]; throw e; })); };
   const x = v => v == null || isNaN(v) ? '—' : `${fmt.num(v, v >= 100 ? 0 : 1)}×`;
@@ -398,6 +398,100 @@
     }, 'Loading financials'));
   }
 
+
+  // ---------- technicals ----------
+  function technicalsTab(root, t) {
+    root.append(asyncBlock(once('stock/technicals', { ticker: t, days: '1500' }), d => {
+      const wrap = h('div');
+      const sig = panel('Signals today', h('span', { class: 'small muted' }, d.points.length ? fmt.date(d.points[d.points.length - 1].d) : ''),
+        h('div', { class: 'stats' }, d.signals.map(s => h('div', {}, h('div', { class: 'lbl' }, s.name), h('b', { class: s.tone }, String(s.value)), h('div', { class: 'small ' + (s.tone || 'muted') }, s.reading)))),
+        h('p', { class: 'small muted' }, d.note));
+      const body = h('div');
+      let span = 250;
+      const draw = () => {
+        const pts = d.points.slice(-span);
+        const ser = (k, name, color, extra) => ({ name, color, points: pts.map(p => ({ x: p.d, y: p[k] })), ...(extra || {}) });
+        const f$ = v => '$' + fmt.num(v, v >= 100 ? 0 : 2);
+        body.replaceChildren(
+          panel('Price, moving averages & Bollinger Bands', h('span', { class: 'small muted' }, 'grey dashed = Bollinger 20-day ±2σ'),
+            multiLine([ser('bb_up', 'Bollinger upper', 'var(--mute)', { dash: '3 3', width: 1 }), ser('bb_dn', 'Bollinger lower', 'var(--mute)', { dash: '3 3', width: 1 }),
+              ser('c', 'Price', 'var(--ink)'), ser('sma20', '20-day', '#c78400', { width: 1.4 }), ser('sma50', '50-day', '#2f7fd8', { width: 1.6 }), ser('sma200', '200-day', 'var(--red)', { width: 1.8 })],
+            { label: 'Price with moving averages', height: 300, format: f$ }),
+            h('div', { class: 'legend small' }, [['var(--ink)', 'Price'], ['#c78400', '20-day'], ['#2f7fd8', '50-day'], ['var(--red)', '200-day']].map(([c, l]) => h('span', {}, h('i', { style: `background:${c}` }), l)))),
+          h('div', { class: 'panels' },
+            panel('RSI (14)', h('span', { class: 'small muted' }, 'above 70 overbought · below 30 oversold'),
+              multiLine([ser('rsi', 'RSI', '#8a5cf5')], { label: 'RSI', height: 180, lo: 0, hi: 100, guides: [{ y: 70, color: 'var(--bad)' }, { y: 30, color: 'var(--good)' }], format: v => fmt.num(v, 0) })),
+            panel('MACD (12, 26, 9)', h('span', { class: 'small muted' }, 'MACD crossing above the signal line = rising momentum'),
+              multiLine([ser('macd', 'MACD', '#2f7fd8'), ser('signal', 'Signal', 'var(--red)', { width: 1.4 })], { label: 'MACD', height: 130, format: v => fmt.num(v, 2) }),
+              barChart(pts.map(p => ({ x: p.d, y: p.hist })), { label: 'MACD histogram', height: 80, axis: false, format: v => fmt.num(v, 2) }))));
+      };
+      wrap.append(sig, h('div', { class: 'row' }, tabs([{ id: '66', label: '3M' }, { id: '130', label: '6M' }, { id: '250', label: '1Y' }, { id: '750', label: '3Y' }, { id: '1500', label: 'Max' }], v => { span = +v; draw(); }, '250')), body);
+      return wrap;
+    }, 'Working out indicators'));
+  }
+
+  // ---------- analysts ----------
+  function analystsTab(root, t) {
+    root.append(asyncBlock(once('stock/analyst', { ticker: t }), d => {
+      const wrap = h('div');
+      if (d.setup) {
+        wrap.append(panel('Analyst data is off', '', h('p', {}, d.setup),
+          h('ol', { class: 'small' }, h('li', {}, 'Make a free account at ', h('a', { href: 'https://site.financialmodelingprep.com/developer/docs' }, 'financialmodelingprep.com'), ' and copy your API key. Add it in Vercel as ', h('code', {}, 'FMP_API_KEY'), '.'),
+            h('li', {}, 'Optional: a free key from ', h('a', { href: 'https://finnhub.io/register' }, 'finnhub.io'), ' as ', h('code', {}, 'FINNHUB_API_KEY'), ' (rating trend and more news).'),
+            h('li', {}, 'Redeploy in Vercel. This tab then shows price targets, ratings, forward EPS and forward P/E.'))));
+        return wrap;
+      }
+      const tg = d.target, r = d.ratings;
+      const cards = h('div', { class: 'stats' },
+        h('div', {}, h('div', { class: 'lbl' }, 'Consensus rating'), h('b', { class: r && r.score >= 3.5 ? 'good' : r && r.score < 2.5 ? 'bad' : 'watch' }, r?.consensus || '—'), h('div', { class: 'small muted' }, r?.score ? `${r.score} of 5` : '')),
+        h('div', {}, h('div', { class: 'lbl' }, 'Price target (average)'), h('b', {}, tg?.targetConsensus ? '$' + fmt.num(tg.targetConsensus, 2) : '—'),
+          h('div', { class: 'small ' + (tg?.upside > 0 ? 'good' : 'bad') }, tg?.upside != null ? `${fmt.signed(tg.upside, 1, '%')} from $${fmt.num(d.price, 2)}` : '')),
+        h('div', {}, h('div', { class: 'lbl' }, `Forward EPS${d.forward_year ? ' (FY' + d.forward_year + ')' : ''}`), h('b', {}, d.forward_eps != null ? '$' + fmt.num(d.forward_eps, 2) : '—')),
+        h('div', {}, h('div', { class: 'lbl' }, 'Forward P/E'), h('b', {}, d.forward_pe != null ? x(d.forward_pe) : '—'), h('div', { class: 'small muted' }, 'price ÷ next year\'s expected EPS')));
+      wrap.append(panel('What analysts expect', '', cards));
+      const row = h('div', { class: 'panels' });
+      if (tg && tg.targetLow && tg.targetHigh) {
+        const lo = Math.min(tg.targetLow, d.price || tg.targetLow), hi = Math.max(tg.targetHigh, d.price || tg.targetHigh), pos = v => ((v - lo) / ((hi - lo) || 1) * 100).toFixed(1) + '%';
+        row.append(panel('Price target range', '', h('div', { class: 'trange' }, h('div', { class: 'bar' }, h('i', { class: 'span', style: `left:${pos(tg.targetLow)};right:calc(100% - ${pos(tg.targetHigh)})` }),
+          d.price ? h('i', { class: 'now', style: `left:${pos(d.price)}`, title: 'Price now' }) : '', h('i', { class: 'avg', style: `left:${pos(tg.targetConsensus)}`, title: 'Average target' })),
+          h('div', { class: 'band-q' }, h('span', {}, h('b', {}, '$' + fmt.num(tg.targetLow, 0)), 'Low'), h('span', {}, h('b', {}, '$' + fmt.num(d.price, 0)), 'Now'), h('span', {}, h('b', {}, '$' + fmt.num(tg.targetConsensus, 0)), 'Average'), h('span', {}, h('b', {}, '$' + fmt.num(tg.targetHigh, 0)), 'High')))));
+      }
+      if (r) {
+        const parts = [['strongBuy', 'Strong buy', 'good'], ['buy', 'Buy', 'good'], ['hold', 'Hold', 'watch'], ['sell', 'Sell', 'bad'], ['strongSell', 'Strong sell', 'bad']];
+        const n = parts.reduce((a, [k]) => a + (r[k] || 0), 0) || 1;
+        row.append(panel('Ratings', h('span', { class: 'small muted' }, `${n} analysts`), G.bars(parts.map(([k, l, c]) => ({ label: l, value: (r[k] || 0) / n * 100, text: String(r[k] || 0) })), { max: 100 })));
+      }
+      if (row.children.length) wrap.append(row);
+      if (d.trend && d.trend.length) {
+        wrap.append(panel('Rating trend (Finnhub)', '', table([{ label: 'Month', get: r2 => r2.period }, ...[['strongBuy', 'Strong buy'], ['buy', 'Buy'], ['hold', 'Hold'], ['sell', 'Sell'], ['strongSell', 'Strong sell']].map(([k, l]) => ({ label: l, n: 1, get: r2 => r2[k] }))], d.trend)));
+      }
+      if (d.estimates && d.estimates.length) {
+        wrap.append(panel('Yearly estimates', h('span', { class: 'small muted' }, 'average of analysts (low – high)'),
+          barChart(d.estimates.map(e => ({ x: e.date.slice(0, 4), y: e.eps, f: e.date >= new Date().toISOString().slice(0, 10) })), { label: 'EPS estimates', height: 150, format: v => '$' + fmt.num(v, 2), xlen: 4 }),
+          table([{ label: 'Fiscal year', get: e => e.date.slice(0, 4) }, { label: 'EPS', n: 1, get: e => e.eps != null ? '$' + fmt.num(e.eps, 2) : '—' },
+            { label: 'EPS range', n: 1, get: e => e.eps_low != null ? `$${fmt.num(e.eps_low, 2)} – $${fmt.num(e.eps_high, 2)}` : '—' },
+            { label: 'Revenue', n: 1, get: e => money(e.revenue) }, { label: 'P/E at today\'s price', n: 1, get: e => d.price && e.eps > 0 ? x(d.price / e.eps) : '—' }, { label: 'Analysts', n: 1, get: e => e.analysts ?? '—' }], d.estimates)));
+      }
+      if (d.errors && d.errors.length) wrap.append(h('p', { class: 'small muted' }, 'Some parts did not load: ' + d.errors.join(' · ')));
+      return wrap;
+    }, 'Loading analyst views'));
+  }
+
+  // ---------- news ----------
+  function newsTab(root, t) {
+    root.append(asyncBlock(once('stock/news', { ticker: t }), d => {
+      const list = h('ul', { class: 'news' }, d.items.map(it => h('li', {},
+        h('a', { href: it.url }, it.title),
+        h('div', { class: 'small muted' }, [it.source, it.date ? fmt.date(it.date) + ' ' + new Date(it.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(' · ')),
+        it.summary && it.summary !== it.title ? h('p', { class: 'small' }, it.summary) : '')));
+      return h('div', {},
+        panel('Latest news', h('span', { class: 'small muted' }, `from ${d.sources.join(', ') || '—'}`), d.items.length ? list : h('p', { class: 'muted' }, 'No headlines found.'),
+          d.errors.length ? h('p', { class: 'small muted' }, 'Some feeds did not answer: ' + d.errors.join(' · ')) : ''),
+        panel('Earnings call transcripts', '', h('p', { class: 'small' }, d.transcripts_note, ' ', h('a', { href: d.ir_search }, `Find ${t}'s investor-relations page ›`)),
+          h('p', { class: 'small' }, 'The written results themselves are on the ', h('a', { href: `/stock/${t}/events` }, 'Events tab'), ' (8-K press releases from the SEC).')));
+    }, 'Loading news'));
+  }
+
   // ---------- page ----------
   G.page({
     path: '/stock/:ticker/:tab?', nav: 'stock', title: p => p.ticker.toUpperCase(),
@@ -411,7 +505,7 @@
           ov.price_error ? h('p', { class: 'note' }, h('b', {}, 'No share price. '), `Valuation needs a price and none of the free price sources answered (${ov.price_error}).`) : '');
         const body = h('div');
         wrap.append(body);
-        ({ overview, score: scoreTab, financials: finTab, holdings: holdingsTab, shorts: shortsTab, events: eventsTab, dcf: dcfTab })[tab](body, t, ov);
+        ({ overview, score: scoreTab, financials: finTab, holdings: holdingsTab, analysts: analystsTab, technicals: technicalsTab, news: newsTab, shorts: shortsTab, events: eventsTab, dcf: dcfTab })[tab](body, t, ov);
         if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 50);
         return wrap;
       }, `Loading ${t}`));

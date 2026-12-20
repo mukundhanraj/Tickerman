@@ -55,6 +55,9 @@ CALLS = [
     ("market/status", {}), ("screener/table", {}), ("calendar/earnings", {"week": "2026-12-14"}),
     ("portfolio/analysis", {"holdings": "AAPL:10,MSFT:5,BADTICKER:1"}), ("supply/chain", {"ticker": "AAPL"}),
     ("supply/momentum", {"tickers": "MSFT,NVDA"}),
+    ("markets/overview", {"group": "Crypto"}), ("markets/yield-curve", {}), ("stock/technicals", {"ticker": "AAPL"}),
+    ("quant/analysis", {"tickers": "AAPL,MSFT"}), ("stock/news", {"ticker": "AAPL"}), ("stock/analyst", {"ticker": "AAPL"}),
+    ("calendar/economy", {}),
 ]
 
 
@@ -116,6 +119,7 @@ def check_v2():
     assert round(q["2025-06-30"]["operating_cash_flow"]) == round(70e9 * 1.07 ** 9 * 0.25), "cash-flow quarter from year-to-date figures"
     assert f["ttm"][-1]["ratios"]["revenue_growth"] is not None and abs(f["ttm"][-1]["ratios"]["revenue_growth"] - 8) < 0.5, "TTM growth"
     check_account()
+    check_v25()
     sc = app.ROUTES["supply/chain"]["fn"](ticker="AAPL")
     kinds = {n["ticker"] or n["name"]: n["kind"] for g in sc["groups"].values() for n in g}
     assert kinds.get("MSFT") == "customer" and kinds.get("NVDA") == "customer", kinds
@@ -149,6 +153,45 @@ def check_v2():
     assert status == 200 and b"core.js" in body, "page addresses serve the site"
     status, *_ = app.handle("GET", "/nope.js", "")
     assert status == 404
+
+
+def check_v25():
+    import config
+    mo = app.ROUTES["markets/overview"]["fn"]()
+    assert {g["name"] for g in mo["groups"]} >= {"Crypto", "Forex", "Commodities", "Futures", "Indices"}, mo
+    btc = next(a for g in mo["groups"] for a in g["rows"] if a["symbol"] == "BTC-USD")
+    assert btc["price"] and len(btc["spark"]) > 30 and btc["y1"] is not None, btc
+    yc = app.ROUTES["markets/yield-curve"]["fn"]()
+    assert len(yc["curves"]["Today"]) == 11 and yc["curves"]["Today"][0]["yield"] and yc["spread_now"] is not None, yc
+    te = app.ROUTES["stock/technicals"]["fn"](ticker="AAPL")
+    last = te["points"][-1]
+    assert 0 <= last["rsi"] <= 100 and last["sma200"] and last["macd"] is not None and te["signals"], last
+    qa = app.ROUTES["quant/analysis"]["fn"](tickers="AAPL,MSFT")
+    assert abs(qa["matrix"][0][0] - 1) < 1e-9 and qa["stats"][0]["vol"] is not None and qa["regression"]["r2"] is not None, qa
+    nw = app.ROUTES["stock/news"]["fn"](ticker="AAPL")
+    titles = [i["title"] for i in nw["items"]]
+    assert "Apple story 1" in titles and titles.count("Apple story 1") == 1 and not nw["errors"], (titles, nw["errors"])
+    an = app.ROUTES["stock/analyst"]["fn"](ticker="AAPL")
+    assert an.get("setup") and "target" not in an, "no keys means setup note"
+    ec = app.ROUTES["calendar/economy"]["fn"]()
+    names = [e["event"] for e in ec["events"]]
+    assert "CPI inflation" in names and any(n.startswith("FOMC") for n in names) and "GDP" not in names, (names, ec["errors"])
+    assert not any("County" in (e.get("note") or "") for e in ec["events"]), "minor BLS releases are left out"
+    config.FMP_KEY, config.FINNHUB_KEY, config.FRED_KEY = "k1", "k2", "k3"
+    try:
+        an = app.ROUTES["stock/analyst"]["fn"](ticker="AAPL")
+        assert an["target"]["targetConsensus"] == 300 and an["target"]["upside"] is not None, an
+        assert an["forward_pe"] and an["forward_eps"] and an["ratings"]["consensus"] == "Buy" and an["trend"], an
+        assert not an["errors"], an["errors"]
+        ec = app.ROUTES["calendar/economy"]["fn"]()
+        names = [e["event"] for e in ec["events"]]
+        assert "GDP" in names and names.count("CPI inflation") == 1 and not ec["errors"], (names, ec["errors"])
+        nw = app.ROUTES["stock/news"]["fn"](ticker="AAPL")
+        assert "Finnhub only" in [i["title"] for i in nw["items"]]
+        status, ctype, body, _ = app.handle("GET", "/api/stock/analyst", "ticker=AAPL")
+        assert b"k1" not in body and b"k2" not in body, "keys never reach the browser"
+    finally:
+        config.FMP_KEY = config.FINNHUB_KEY = config.FRED_KEY = ""
 
 
 def check_routes():
