@@ -30,8 +30,13 @@ def get(url, n=1500, raw=False):
 
 
 base = "https://extapps2.oge.gov/201/Presiden.nsf"
-get(base + "?ReadDesign&outputformat=JSON", 3000)
-get(base + "/PAS+Index?SearchView&Query=Trump&Count=20", 2500)
-b = get(base + "?OpenDatabase", raw=True)
-if b:
-    print("LINKS", re.findall(r"(?:href|location|open)[^\n]{0,160}", b.decode("utf-8", "replace"))[:30])
+get(base + "/api/data/collections", 1500)
+for v in ["($All)", "($Unique)", "President", "PAS%20Index%20By%20Date", "$defaultview"]:
+    get(base + "/" + v + "?ReadViewEntries&outputformat=JSON&Count=3", 1200)
+get(base + "/PAS+Index?ReadViewEntries&outputformat=JSON&Count=4&StartKey=Trump", 2500)
+get(base + "/PAS+Index?ReadViewEntries&outputformat=JSON&Count=4&StartKey=Vance", 1500)
+for u in ["https://www.whitehouse.gov/disclosures/", "https://extapps2.oge.gov/Web/OGE.nsf/accessdocs_disclosure-quickstart"]:
+    b = get(u, raw=True)
+    if b:
+        t = b.decode("utf-8", "replace")
+        print("PDFS", len(re.findall(r"\.pdf", t)), re.findall(r"href=[\"']([^\"']*(?:Trump|Vance|President|278|disclos)[^\"']*)", t, re.I)[:40])
