@@ -35,7 +35,7 @@ Tickerman is Muku's personal stock-research website, built in the style of Stock
 - `GAINS_CONTACT_EMAIL`: needed, because SEC returns 403 without a contact in the User-Agent.
 - `GAINS_PASSWORD`: optional basic-auth gate.
 - `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, `KV_REST_API_URL`, `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_*`), and optional `TICKERMAN_SECRET`: sign-in and sync.
-- Optional free keys: `TIINGO_KEY` (prices fallback), `FMP_API_KEY` and `FINNHUB_API_KEY` (analyst targets, estimates, news), `FRED_API_KEY` (economic release calendar), and an AI summaries key (see `sources/ai_summary.py`).
+- Optional free keys: `TIINGO_KEY` (prices fallback), `ALPHAVANTAGE_API_KEY` (main analyst source: OVERVIEW target/ratings/ForwardPE plus EARNINGS_ESTIMATES; 25 calls/day, cached 6 h), `FINNHUB_API_KEY` (recommendation trend, news), `FMP_API_KEY` (the free plan returns 402 for most symbols, so it's only a fallback), `FRED_API_KEY` (economic release calendar), and an AI summaries key (see `sources/ai_summary.py`).
 
 ## Data source quirks
 - SEC: send a User-Agent with a contact email. getcurrent `count` must be 10, 20, 40, 80 or 100. 13F lists come from the browse-edgar getcompany atom feed.
@@ -47,6 +47,7 @@ Tickerman is Muku's personal stock-research website, built in the style of Stock
 - FRED's `fredgraph.csv` download answers 403 to datacenter servers after a few calls (seen on GitHub runners, probably Vercel too). With `FRED_API_KEY` set, `macro._fred_raw` uses the official API instead. The yield curve uses the US Treasury's own daily CSV (home.treasury.gov), which needs no key.
 - BLS: the `.ics` calendar only covers the current year. The per-release schedule pages (`/schedule/news_release/cpi.htm`, empsit, ppi, jolts, eci) already list next year's dates.
 - India UPI category data has no API: it's kept as monthly CSVs in `data/upi_mcc/`.
+- Analyst data: FMP's free plan returns HTTP 402 for most tickers (seen for LLY), and Yahoo quoteSummary needs a crumb/cookie (not allowed), so Alpha Vantage is the main free source. Diagnose reads the keys from repo secrets of the same names, if Muku adds them.
 - Earnings call transcripts have no free legitimate source, so link to company IR pages instead.
 
 ## Status
