@@ -25,6 +25,7 @@
         h('div', { class: 'row' }, h('h2', { style: 'flex:1;border:0;margin:0' }, d.name),
           starBtn({ id: `fund:${d.cik}`, type: 'Fund', title: d.name, url: d.url })),
         h('p', { class: 'small muted' }, `Quarter ending ${fmt.date(d.period)}, filed ${fmt.date(d.filed)}. `, h('a', { href: d.url }, 'Original filing'), '. ', d.note),
+        fund.closed ? h('p', { class: 'note' }, fund.closed) : null,
         h('div', { class: 'grid' },
           h('div', { class: 'cell' }, h('div', { class: 'lbl' }, 'US stocks reported'), h('div', { class: 'big' }, fmt.usd(d.total_value)),
             h('div', { class: 'chg' }, d.prev_total_value ? `${fmt.signed((d.total_value / d.prev_total_value - 1) * 100)}% vs previous quarter` : '')),
@@ -39,6 +40,9 @@
             { label: '%', n: 1, get: r => fmt.pct(r.pct, 2) },
             { label: '', get: r => starBtn({ id: `holding:${d.cik}:${r.cusip}`, type: 'Fund holding', title: `${r.name} in ${d.name}`, url: d.url }) },
           ], d.holdings.slice(0, 60))),
+        d.options.length ? h('details', {}, h('summary', {}, `Biggest options positions (${d.options.length}), not counted in the totals above`),
+          h('p', { class: 'small muted' }, 'Value is the size of the shares the options cover, not what the fund paid. Puts gain when the stock falls.'),
+          table([{ label: 'Company', get: r => r.name }, { label: 'Type', get: r => r.put_call }, { label: 'Value', n: 1, get: r => fmt.usd(r.value) }], d.options)) : null,
         h('h2', {}, `What changed since ${d.prev_period ? fmt.date(d.prev_period) : 'last quarter'}`),
         h('div', { class: 'cols' },
           changeList('New positions', c.new, r => fmt.usd(r.value)),
@@ -71,9 +75,9 @@
         return h('div', {}, groups.map(g => h('div', { class: 'row', style: 'margin:6px 0' }, h('span', { class: 'small muted', style: 'width:9em' }, g),
           funds.filter(f => f.kind === g).map(f => h('button', { class: 'btn sm', type: 'button', on: { click: () => fundView(view, f) } }, f.name)))));
       });
-      const q = h('input', { type: 'search', placeholder: 'Any other manager, e.g. Tiger Global', 'aria-label': 'Search fund managers', style: 'flex:1;min-width:12em' });
+      const q = h('input', { type: 'search', placeholder: 'Search a person or firm, e.g. Steve Cohen or Tiger Global', 'aria-label': 'Search fund managers', style: 'flex:1;min-width:12em' });
       const results = h('div');
-      const search = h('form', { class: 'row', on: { submit: e => { e.preventDefault(); results.replaceChildren(); load(results, 'funds/search', { q: q.value }, rows => h('div', { class: 'row' }, rows.length ? rows.map(r => h('button', { class: 'btn sm', type: 'button', on: { click: () => fundView(view, { cik: r.cik, ciks: [r.cik] }) } }, r.name)) : h('span', { class: 'muted' }, 'No match'))); } } },
+      const search = h('form', { class: 'row', on: { submit: e => { e.preventDefault(); results.replaceChildren(); load(results, 'funds/search', { q: q.value }, rows => h('div', { class: 'row' }, rows.length ? rows.map(r => h('button', { class: 'btn sm', type: 'button', on: { click: () => fundView(view, { ...r, ciks: [r.cik] }) } }, r.name)) : h('span', { class: 'muted' }, 'No match'))); } } },
         q, h('button', { class: 'btn', type: 'submit' }, 'Search'));
       const ins = h('div');
       root.append(h('h1', {}, 'Funds & insiders'),

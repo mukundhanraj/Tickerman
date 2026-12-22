@@ -8,6 +8,7 @@
   {"name": "JPMorgan Chase", "kind": "Bank", "ciks": ["0000019617"]},
   {"name": "Goldman Sachs", "kind": "Bank", "ciks": ["0000886982"]},
   {"name": "Morgan Stanley", "kind": "Bank", "ciks": ["0000895421"]},
+  {"name": "Jefferies", "kind": "Bank", "ciks": ["0000096223"]},
   {"name": "Bank of America", "kind": "Bank", "ciks": ["0000070858"]},
   {"name": "Norges Bank (Norway's oil fund)", "kind": "Sovereign fund", "ciks": ["0001374170"]},
   {"name": "Berkshire Hathaway", "kind": "Famous investor", "ciks": ["0001067983"]},

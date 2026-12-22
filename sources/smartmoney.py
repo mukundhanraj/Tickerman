@@ -17,10 +17,9 @@ from datetime import date, datetime, timedelta
 import config
 from core.http import fetch, get_json, get_text
 from core.registry import route
-from sources.sec_13f import _strip_ns, filings_13f, holdings_for, fund_search
+from sources.sec_13f import PEOPLE as INVESTORS, _strip_ns, filings_13f, holdings_for, sec_name_search
 from sources.sec_edgar import SEC, cik10, resolve, submissions
 
-INVESTORS = json.loads((config.DATA_DIR / "superinvestors.json").read_text(encoding="utf-8"))
 STAKE_FORMS = {"SC 13D", "SC 13D/A", "SC 13G", "SC 13G/A", "SCHEDULE 13D", "SCHEDULE 13D/A", "SCHEDULE 13G", "SCHEDULE 13G/A"}
 
 
@@ -110,7 +109,7 @@ def _resolve_investor(inv):
     """Use the CIK in the list if it really files 13Fs under that name, otherwise search the SEC's name list."""
     cands = [inv["cik"]] if inv.get("cik") else []
     try:
-        cands += [r["cik"] for r in fund_search(inv["search"], "6")]
+        cands += [r["cik"] for r in sec_name_search(inv["search"], 6)]
     except Exception:
         pass
     best = None
@@ -125,7 +124,7 @@ def _resolve_investor(inv):
 
 
 def build_book(progress=lambda s: None, investors=None):
-    investors = INVESTORS if investors is None else investors
+    investors = [i for i in (INVESTORS if investors is None else investors) if not i.get("closed")]
     out = []
     for n, inv in enumerate(investors):
         progress(f"{inv['firm']} ({n + 1}/{len(investors)})")

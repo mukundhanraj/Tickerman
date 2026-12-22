@@ -3,9 +3,11 @@
 Every manager with over $100M in US-listed stocks files a 13F within 45 days of each quarter end,
 so holdings are a snapshot that is 45 to 135 days old. Free from SEC EDGAR.
 """
+import difflib
 import io
 import json
 import re
+import statistics
 import xml.etree.ElementTree as ET
 
 import config
@@ -14,6 +16,7 @@ from core.registry import route
 from sources.sec_edgar import SEC, cik10, submissions
 
 FUNDS = json.loads((config.DATA_DIR / "funds.json").read_text(encoding="utf-8"))
+PEOPLE = json.loads((config.DATA_DIR / "superinvestors.json").read_text(encoding="utf-8"))
 
 
 def _all_filings(cik, forms, max_pages=4):
@@ -55,7 +58,7 @@ def parse_info_table(xml_bytes, in_thousands=False):
     """Stream-parse a 13F information table (BlackRock's is tens of MB) into one row per security."""
     if isinstance(xml_bytes, str):
         xml_bytes = xml_bytes.encode()
-    rows = {}
+    rows, prices = {}, []
     for _, el in ET.iterparse(io.BytesIO(xml_bytes), events=("end",)):
         if el.tag.split("}")[-1] != "infoTable":
             continue
@@ -68,13 +71,20 @@ def parse_info_table(xml_bytes, in_thousands=False):
         shares = float(txt("sshPrnamt") or 0)
         r = rows.setdefault(key, {"name": txt("nameOfIssuer"), "cusip": cusip, "class": txt("titleOfClass"),
                                   "put_call": put_call, "value": 0.0, "shares": 0.0})
+        if txt("sshPrnamtType").upper() != "PRN" and shares and value:
+            prices.append(value / shares)
         r["value"] += value
         r["shares"] += shares
         el.clear()
+    # Dollars have been required since 2023, but some managers (Baupost, AKO, Aquamarine) still file in thousands,
+    # which shows up as a typical share price of a few cents.
+    if not in_thousands and prices and statistics.median(prices) < 1:
+        for r in rows.values():
+            r["value"] *= 1000
     return list(rows.values())
 
 
-PARSED_DIR = config.CACHE_DIR / "13f"
+PARSED_DIR = config.CACHE_DIR / "13f-v2"   # bump when parse_info_table changes
 
 
 def _period(cik, accession):
@@ -149,13 +159,39 @@ def _pick_cik(fund):
     return best
 
 
+def _person(p):
+    label = p["name"] if p["name"].split()[0].strip(",") in p["firm"] else f"{p['name']} ({p['firm']})"
+    return {"name": label, "kind": "Famous investor", "ciks": [p["cik"]], "closed": p.get("closed", "")}
+
+
 @route("funds/list", "The preset list of big institutions and famous investors")
 def fund_list():
-    return FUNDS
+    people = {cik10(p["cik"]) for p in PEOPLE if p.get("cik")}
+    return [f for f in FUNDS if not people & {cik10(c) for c in f["ciks"]}] + \
+        sorted((_person(p) for p in PEOPLE if p.get("cik")), key=lambda f: f["name"])
 
 
-@route("funds/search", "Find any 13F filer by name (searches the SEC's full name list)")
-def fund_search(q, limit="15"):
+def _words(s):
+    return re.sub(r"[^a-z0-9 ]", " ", s.lower()).split()
+
+
+def people_search(q):
+    """Presets whose person, firm or alias has every word of q (nicknames and small typos allowed)."""
+    want, out = _words(q), []
+    for p in PEOPLE:
+        have = _words(" ".join([p["name"], p["firm"], p["search"], p.get("aka", "")]))
+        if p.get("cik") and want and all(
+                any(h.startswith(w) or (len(w) > 3 and difflib.SequenceMatcher(None, w, h).ratio() >= 0.8) for h in have)
+                for w in want):
+            out.append(dict(_person(p), cik=cik10(p["cik"])))
+    seen = {p["cik"] for p in out}
+    out += [dict(f, cik=cik10(f["ciks"][0])) for f in FUNDS if want and cik10(f["ciks"][0]) not in seen
+            and all(any(h.startswith(w) for h in _words(f["name"])) for w in want)]
+    return out
+
+
+def sec_name_search(q, limit=15):
+    """13F filers and everyone else in the SEC's full name list whose name contains q."""
     text, _ = get_text(f"{SEC}/Archives/edgar/cik-lookup-data.txt", ttl="forever")
     up = q.strip().upper()
     out = []
@@ -169,6 +205,19 @@ def fund_search(q, limit="15"):
     return out
 
 
+@route("funds/search", "Find a 13F filer by firm or by famous investor (then the SEC's full name list)")
+def fund_search(q, limit="15"):
+    people = people_search(q)
+    known = {p["cik"] for p in people}
+    try:
+        filers = sec_name_search(q, limit)
+    except Exception:
+        if not people:
+            raise
+        filers = []
+    return (people + [r for r in filers if r["cik"] not in known])[:int(limit)]
+
+
 @route("funds/holdings", "A manager's latest 13F: every position, % of portfolio, and changes vs the prior quarter")
 def fund_holdings(cik, top="60"):
     fund = next((f for f in FUNDS if cik10(cik) in [cik10(c) for c in f["ciks"]]), {"ciks": [cik]})
@@ -177,6 +226,9 @@ def fund_holdings(cik, top="60"):
         raise ValueError("No 13F-HR filings found for this filer")
     use_cik, filings, sub = picked
     latest = holdings_for(use_cik, filings[0])
+    while len(filings) > 1 and not any(r["value"] for r in latest["rows"]):   # a closed fund's empty final reports
+        filings = filings[1:]
+        latest = holdings_for(use_cik, filings[0])
     prev = None
     for f in filings[1:]:
         if f["period"] != filings[0]["period"]:

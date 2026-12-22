@@ -77,6 +77,7 @@ def prepare_v2():
     """Build the market table and the famous-investor book up front (in real use they build in the background)."""
     from pathlib import Path as _P
     from sources import market, smartmoney
+    check_people()   # before the list is swapped for the fixture below
     nowhere = _P(tempfile.mkdtemp()) / "none.json"   # ignore the real nightly files committed in data/
     market.MARKET_FILE = smartmoney.BOOK_PREBUILT = smartmoney.POLITICIANS_PREBUILT = nowhere
     smartmoney.INVESTORS[:] = [{"name": "Vanguard", "firm": "Vanguard Group", "search": "VANGUARD", "cik": "0000102909"}]
@@ -110,6 +111,29 @@ def check_account():
         account.verify_google = real
         for k in ("GOOGLE_CLIENT_ID", "ALLOWED_EMAILS"):
             _os.environ.pop(k, None)
+
+
+def check_people():
+    """Funds & insiders finds famous investors by person, firm, nickname or alias, without asking the SEC."""
+    from sources import sec_13f
+    names = lambda q: [r["name"] for r in sec_13f.people_search(q)]
+    for q, want in {"steven cohen": "Steve Cohen", "chris hohn": "Chris Hohn", "tci": "Chris Hohn", "gabe plotkin": "Gabe Plotkin",
+                    "pat dorsey": "Pat Dorsey", "broad run": "Broad Run", "tom russo": "Tom Russo", "ako capital": "AKO Capital",
+                    "tom gaynor": "Tom Gayner", "george soros": "George Soros", "guy spear": "Guy Spier",
+                    "leopold aschenbrenner": "Leopold Aschenbrenner", "situational awareness": "Leopold Aschenbrenner",
+                    "stanley druckenmiller": "Stanley Druckenmiller", "howard marks": "Howard Marks", "prime cap": "PRIMECAP",
+                    "ray dalio": "Ray Dalio", "jefferies": "Jefferies", "chuck royce": "Chuck Royce", "bruce fund": "Bruce Fund",
+                    "li lu": "Li Lu"}.items():
+        assert any(n.startswith(want) for n in names(q)), (q, names(q))
+    assert names("zzzz") == [] and names("") == []
+    listed = sec_13f.fund_list()
+    ciks = [sec_13f.cik10(c) for f in listed for c in f["ciks"]]
+    assert len(ciks) == len(set(ciks)), "a fund is listed twice"
+    row = ("<infoTable><nameOfIssuer>X</nameOfIssuer><cusip>{}</cusip><value>{}</value><shrsOrPrnAmt><sshPrnamt>{}</sshPrnamt>"
+           "<sshPrnamtType>{}</sshPrnamtType></shrsOrPrnAmt></infoTable>").format
+    table = lambda *rows: {r["cusip"]: r["value"] for r in sec_13f.parse_info_table("<t>" + "".join(rows) + "</t>")}
+    assert table(row("A", 932781, 3743854, "SH"), row("B", 480104, 6753112, "SH"))["A"] == 932781000, "filed in thousands"
+    assert table(row("A", 24900, 100, "SH"), row("B", 900, 1000, "PRN"))["A"] == 24900, "filed in dollars, with a bond"
 
 
 def check_v2():
