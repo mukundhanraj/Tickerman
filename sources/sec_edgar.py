@@ -42,6 +42,32 @@ def _tickers():
     return list(data.values())
 
 
+def _symbol(s):
+    """BRK.B, BRK B and BRK/B are all BRK-B in the SEC's list."""
+    return re.sub(r"[.\s/]+", "-", str(s).strip().upper())
+
+
+def _match(q, row, half_tickers=True):
+    """How well a company fits a search, lower is better (None = no match):
+    0 exact ticker, 1 ticker starts with it, 2 name starts with it, 3 a later word in the name starts with it."""
+    up, sym, tick, name = q.strip().upper(), _symbol(q), row["ticker"].upper(), row["title"].upper()
+    if not re.search(r"\w", up):
+        return None
+    if tick == sym:
+        return 0
+    if half_tickers and tick.startswith(sym):
+        return 1
+    if name.startswith(up):
+        return 2
+    return 3 if re.search(r"(?<!\w)" + re.escape(up), name) else None
+
+
+def _ranked(q, half_tickers=True):
+    """Matching companies, best first. Ties keep the SEC's own order, which runs from the largest company down."""
+    hits = [(m, row) for row in _tickers() if (m := _match(q, row, half_tickers)) is not None]
+    return sorted(hits, key=lambda x: x[0])
+
+
 def resolve(query):
     """Ticker, CIK or company name -> {cik, ticker, name}."""
     q = str(query).strip()
@@ -50,14 +76,8 @@ def resolve(query):
             if int(row["cik_str"]) == int(q):
                 return {"cik": cik10(q), "ticker": row["ticker"], "name": row["title"]}
         return {"cik": cik10(q), "ticker": "", "name": ""}
-    up = q.upper()
-    rows = _tickers()
-    for row in rows:
-        if row["ticker"].upper() == up:
-            return {"cik": cik10(row["cik_str"]), "ticker": row["ticker"], "name": row["title"]}
-    for row in rows:
-        if up in row["title"].upper():
-            return {"cik": cik10(row["cik_str"]), "ticker": row["ticker"], "name": row["title"]}
+    for _, row in _ranked(q, half_tickers=False)[:1]:  # half a ticker is a suggestion for the search box, not an answer
+        return {"cik": cik10(row["cik_str"]), "ticker": row["ticker"], "name": row["title"]}
     raise ValueError(f"No SEC-registered company matches '{query}'")
 
 
@@ -176,10 +196,7 @@ def company(q):
 
 @route("sec/search", "Find companies by ticker or name")
 def search(q, limit="10"):
-    up = q.strip().upper()
-    rows = [r for r in _tickers() if up in r["ticker"].upper() or up in r["title"].upper()]
-    rows.sort(key=lambda r: (r["ticker"].upper() != up, not r["ticker"].upper().startswith(up), len(r["title"])))
-    return [{"ticker": r["ticker"], "name": r["title"], "cik": cik10(r["cik_str"])} for r in rows[:int(limit)]]
+    return [{"ticker": r["ticker"], "name": r["title"], "cik": cik10(r["cik_str"])} for _, r in _ranked(q)[:int(limit)]]
 
 
 # ---------- fundamentals ----------

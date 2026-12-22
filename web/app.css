@@ -107,6 +107,8 @@ details{margin:10px 0}summary{cursor:pointer;font-weight:600;min-height:36px;dis
 .ac{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--panel);border:1px solid var(--line2);border-radius:10px;max-height:60vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .ac button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;cursor:pointer;min-height:40px}
 .ac button:hover,.ac button[aria-selected=true]{background:var(--panel2)}
+.filters.paused .frow{opacity:.45}
+.ac-note{padding:9px 12px;text-align:left}
 .hero{padding:28px 0 10px;text-align:center}
 .hero .lede{margin-inline:auto}
 .hero .search{max-width:620px;margin:14px auto 12px}

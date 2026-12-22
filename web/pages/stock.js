@@ -504,9 +504,11 @@
   G.page({
     path: '/stock/:ticker/:tab?', nav: 'stock', title: p => p.ticker.toUpperCase(),
     render(root, p) {
-      const t = p.ticker.toUpperCase();
+      const t = p.ticker.toUpperCase(), here = location.pathname;
       const tab = TABS.some(([id]) => id === p.tab) ? p.tab : 'overview';
       root.append(asyncBlock(once('stock/overview', { ticker: t }), ov => {
+        // A company name or old spelling in the address (/stock/ROCKET LAB, /stock/BRK.B): move to the real ticker, which prices need.
+        if (ov.ticker && ov.ticker.toUpperCase() !== t) { setTimeout(() => location.pathname === here && go(`/stock/${encodeURIComponent(ov.ticker)}${p.tab ? '/' + p.tab : ''}${location.search}`, true)); return null; }
         const wrap = h('div');
         wrap.append(header(ov.ticker || t, ov, tab),
           h('nav', { class: 'subnav', 'aria-label': 'Stock pages' }, TABS.map(([id, label]) => h('a', { href: `/stock/${t}${id === 'overview' ? '' : '/' + id}`, 'aria-current': id === tab ? 'page' : null }, label))),

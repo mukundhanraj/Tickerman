@@ -24,6 +24,39 @@ const { chromium } = require('playwright');
     if (!page.url().includes('/stock/AAPL')) errors.push('search did not open the stock page: ' + page.url());
     await page.click('text=+ Watchlist'); await page.goBack(); await page.waitForTimeout(2500);
   });
+  // Enter on a company name opens its ticker, even before the suggestions arrive
+  for (const pause of [900, 0]) {
+    await page.goto(B + '/'); await page.waitForTimeout(1200);
+    await page.fill('.hero input.q', 'nvidia'); await page.waitForTimeout(pause);
+    await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
+    if (!page.url().endsWith('/stock/NVDA')) errors.push(`Enter on a name (after ${pause}ms) opened ${page.url()}`);
+  }
+  // a slow answer to an older search must not replace the newer one
+  await page.goto(B + '/'); await page.waitForTimeout(1200);
+  await page.route('**/api/sec/search?*q=mic*', async r => { await new Promise(ok => setTimeout(ok, 1500)); await r.continue(); });
+  await page.fill('.hero input.q', 'mic'); await page.waitForTimeout(400);
+  await page.fill('.hero input.q', 'nvidia'); await page.waitForTimeout(2200);
+  const sugg = await page.innerText('.hero .ac');
+  if (!sugg.includes('NVDA') || sugg.includes('MSFT')) errors.push('older search replaced the newer one: ' + sugg);
+  await page.unroute('**/api/sec/search?*q=mic*');
+  await page.fill('.hero input.q', 'zzzz'); await page.waitForTimeout(900);
+  if (!/no .*match/i.test(await page.innerText('.hero .ac'))) errors.push('search says nothing when there is no match');
+  await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  if (page.url().includes('/stock/')) errors.push('Enter with no match left the page: ' + page.url());
+  await page.route('**/api/sec/search?*', r => r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"x"}' }));
+  await page.fill('.hero input.q', 'appl'); await page.waitForTimeout(900);
+  if (!/could not/i.test(await page.innerText('.hero .ac'))) errors.push('search hides a failed lookup');
+  await page.unroute('**/api/sec/search?*');
+  for (let i = errors.length - 1; i >= 0; i--) if (errors[i].includes('502')) errors.splice(i, 1);   // the browser logs the failure we just faked
+  await page.goto(B + '/stock/APPLE/technicals?x=1'); await page.waitForTimeout(3500);
+  if (!page.url().endsWith('/stock/AAPL/technicals?x=1')) errors.push('a name in the address was not turned into its ticker: ' + page.url());
+  // the screener's default filters hide most stocks, so looking one up by name must search all of them
+  await page.goto(B + '/screener'); await page.waitForTimeout(3000);
+  for (const [q, want] of [['AAPL', 'AAPL'], ['zzzz', 'Search all SEC']]) {
+    await page.fill("input[aria-label='Filter by name']", q); await page.waitForTimeout(400);
+    if (!(await page.innerText('main')).includes(want)) errors.push(`screener lookup of ${q} does not show ${want}`);
+  }
+  await page.fill("input[aria-label='Filter by name']", ''); await page.waitForTimeout(300);
   await visit('/stock/AAPL', 'stock-overview', 4000);
   for (const tab of ['score', 'financials', 'holdings', 'analysts', 'technicals', 'news', 'shorts', 'events', 'dcf']) await visit(`/stock/AAPL/${tab}`, `stock-${tab}`, 3500);
   await page.goto(B + '/stock/AAPL/events'); await page.waitForTimeout(2500);

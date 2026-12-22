@@ -389,7 +389,8 @@ def load(ticker):
     who = resolve(ticker)
     hit = _built.get(who["cik"])
     if hit and time.time() - hit[0] < 600:
-        return hit[1]
+        # share classes (GOOG, GOOGL) are one company with the same filings: keep the ticker that was asked for
+        return dict(hit[1], ticker=who["ticker"] or hit[1]["ticker"])
     data, at = company_facts(who["cik"])
     facts = data.get("facts", {})
     annual, quarterly, ttm = build(facts)

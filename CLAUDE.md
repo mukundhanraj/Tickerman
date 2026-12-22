@@ -59,7 +59,6 @@ In progress: nothing claimed.
 
 Open:
 - PR #1 (EGM plugin) waits for Muku's OK.
-- The Finnhub key isn't set, so analyst ratings are off.
-- Not live-checked yet: FMP, Finnhub.
+- Analyst ratings (Finnhub) are live, checked Dec 22 2026. FMP's free plan doesn't cover ASTS, RKLB, SUNB or LLY.
 
 Backlog: free AI summaries (Ollama or Gemini free key), live EU funding calls, alerts, Senate (when Muku asks).
