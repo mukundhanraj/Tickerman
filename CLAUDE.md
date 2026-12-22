@@ -52,7 +52,7 @@ Muku's personal stock-research website (StockNest-style), on free tiers. Two Cla
 ## Status
 Done: v2.0–v2.7 (stock pages/score/DCF/compare/screener, rename + UI, portfolio risk, Google sync, Congress + executive trades, supply chain, markets/quant/analysts/news/economy calendar, crypto, "Who owns what" + IPO watch).
 
-In progress: nothing claimed.
+In progress: missing famous investors in Funds & insiders + search by person name (Dec 22).
 
 Open:
 - PR #1 (EGM plugin) waits for Muku's OK.
