@@ -119,6 +119,7 @@ def check_v2():
     assert round(q["2025-06-30"]["operating_cash_flow"]) == round(70e9 * 1.07 ** 9 * 0.25), "cash-flow quarter from year-to-date figures"
     assert f["ttm"][-1]["ratios"]["revenue_growth"] is not None and abs(f["ttm"][-1]["ratios"]["revenue_growth"] - 8) < 0.5, "TTM growth"
     check_account()
+    check_search()
     check_v25()
     check_politicians()
     check_officials()
@@ -156,6 +157,31 @@ def check_v2():
     assert status == 200 and b"core.js" in body, "page addresses serve the site"
     status, *_ = app.handle("GET", "/nope.js", "")
     assert status == 404
+
+
+def check_search():
+    """Muku, Dec 2026: searches opened the wrong company or a page without prices."""
+    from sources import financials, sec_edgar
+    names = [("MA", "Mastercard Inc"), ("BRK-B", "BERKSHIRE HATHAWAY INC"), ("ASTS", "AST SpaceMobile, Inc."), ("RKLB", "Rocket Lab Corp"),
+             ("ASTE", "ASTEC INDUSTRIES INC"), ("GOOGL", "Alphabet Inc."), ("GOOG", "Alphabet Inc.")]
+    real = sec_edgar._tickers
+    sec_edgar._tickers = lambda: [{"cik_str": 1652044 if t.startswith("GOOG") else i + 1, "ticker": t, "title": n} for i, (t, n) in enumerate(names)]
+    try:
+        first = lambda q: (sec_edgar.search(q) or [{"ticker": None}])[0]["ticker"]
+        for q, want in {"asts": "ASTS", "ast": "ASTS", "ast space": "ASTS", "rocket lab": "RKLB", "lab": "RKLB", "brk.b": "BRK-B",
+                        "BRK B": "BRK-B", "master": "MA", "zzzz": None, "": None}.items():
+            assert first(q) == want, (q, first(q), want)
+        for q, want in {"AST": "ASTS", "ROCKET LAB": "RKLB", "BRK.B": "BRK-B", "GOOG": "GOOG"}.items():
+            assert sec_edgar.resolve(q)["ticker"] == want, (q, sec_edgar.resolve(q))
+        for bad in ("TERCARD", "", "."):   # the middle of a word, or nothing, is not a match
+            try:
+                raise AssertionError((bad, sec_edgar.resolve(bad)))
+            except ValueError:
+                pass
+        assert financials.load("GOOGL")["ticker"] == "GOOGL" and financials.load("GOOG")["ticker"] == "GOOG", "share classes keep their own ticker"
+    finally:
+        sec_edgar._tickers = real
+        financials._built.clear()
 
 
 def check_politicians():

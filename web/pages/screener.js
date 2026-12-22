@@ -53,7 +53,7 @@
     const industries = [...new Set(d.rows.map(r => r.industry).filter(Boolean))].sort();
     const indSel = h('select', { 'aria-label': 'Industry' }, h('option', { value: '' }, 'All industries'), industries.map(i => h('option', { value: i, selected: i === st.industry }, i)));
     indSel.addEventListener('change', () => { st.industry = indSel.value; run(); });
-    const q = h('input', { type: 'search', placeholder: 'Name or ticker contains…', value: st.q, 'aria-label': 'Filter by name' });
+    const q = h('input', { type: 'search', placeholder: 'Find a stock: name or ticker', value: st.q, 'aria-label': 'Filter by name' });
     q.addEventListener('input', () => { st.q = q.value; run(); });
     const numFields = Object.keys(F).filter(k => !['t', 'd'].includes(F[k][1]));
     const drawFilters = () => {
@@ -80,8 +80,10 @@
       save({ filters: st.filters, cols: st.cols, sort: st.sort, industry: st.industry, q: st.q });
       const qq = st.q.trim().toUpperCase();
       let rows = d.rows.filter(r => (!st.industry || r.industry === st.industry) && (!qq || (r.ticker || '').toUpperCase().includes(qq) || (r.name || '').toUpperCase().includes(qq))
-        && st.filters.every(([k, mn, mx]) => (mn == null || (r[k] != null && r[k] >= mn)) && (mx == null || (r[k] != null && r[k] <= mx))));
+        && (qq || st.filters.every(([k, mn, mx]) => (mn == null || (r[k] != null && r[k] >= mn)) && (mx == null || (r[k] != null && r[k] <= mx)))));
       rows.sort((a, b) => { for (const [k, dir] of st.sort) { const av = a[k], bv = b[k]; if (av == bv) continue; if (av == null) return 1; if (bv == null) return -1; return (av > bv ? 1 : -1) * dir; } return 0; });
+      const near = r => { const t = (r.ticker || '').toUpperCase(); return t === qq ? 0 : t.startsWith(qq) ? 1 : (r.name || '').toUpperCase().startsWith(qq) ? 2 : 3; };
+      if (qq) rows.sort((a, b) => near(a) - near(b));  // the stock you typed comes first; the chosen sort breaks ties
       const total = rows.length;
       rows = rows.slice(0, shown);
       const th = k => {
@@ -94,7 +96,10 @@
             run();
           } } }, F[k][0], s >= 0 ? (st.sort[s][1] > 0 ? ' ▲' : ' ▼') + (st.sort.length > 1 ? s + 1 : '') : ''));
       };
-      results.replaceChildren(h('p', { class: 'small muted' }, `${total.toLocaleString()} of ${d.rows.length.toLocaleString()} companies match. Fundamentals are for calendar year ${d.year} (the SEC's yearly "frames"); prices are the latest close.`),
+      const note = !qq ? '' : total ? (st.filters.length ? h('p', { class: 'note' }, 'Looking up by name searches every company, so the number filters are paused. Clear the name to use them again.') : '')
+        : h('p', { class: 'note' }, `Nothing here matches “${st.q.trim()}”${st.industry ? ' in this industry' : ''}. Funds and most foreign companies aren't in this table. `, h('a', { href: `/stock/${encodeURIComponent(st.q.trim().toUpperCase())}` }, 'Search all SEC-listed stocks ›'));
+      filtersBox.classList.toggle('paused', !!qq);
+      results.replaceChildren(note, h('p', { class: 'small muted' }, `${total.toLocaleString()} of ${d.rows.length.toLocaleString()} companies match. Fundamentals are for calendar year ${d.year} (the SEC's yearly "frames"); prices are the latest close.`),
         h('div', { class: 'scroll' }, h('table', { class: 'screen' }, h('thead', {}, h('tr', {}, st.cols.map(th))),
           h('tbody', {}, rows.map(r => h('tr', {}, st.cols.map(k => h('td', { class: ['t', 'd'].includes(F[k][1]) ? '' : 'n' },
             k === 'ticker' ? h('a', { href: `/stock/${encodeURIComponent(r.ticker)}` }, h('b', {}, r.ticker)) : k === 'name' ? h('a', { href: `/stock/${encodeURIComponent(r.ticker)}` }, r.name) : F[k][1] === 's' ? h('span', { class: 'sc' }, rating(r[k]), ' ', fmtv(k, r[k])) : fmtv(k, r[k])))))))),

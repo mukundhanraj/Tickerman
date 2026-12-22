@@ -284,14 +284,36 @@
   function searchBox(onPick, opts = {}) {
     const input = h('input', { type: 'search', placeholder: opts.placeholder || 'Search a stock: ticker or name', 'aria-label': 'Search stocks', autocomplete: 'off', class: 'q' });
     const list = h('div', { class: 'ac', hidden: true, role: 'listbox' });
-    let timer, items = [], sel = -1;
-    const pick = it => { list.hidden = true; input.value = opts.keep ? it.ticker : ''; (onPick || (t => go(isAsset(t.ticker) ? `/asset/${encodeURIComponent(t.ticker)}` : `/stock/${encodeURIComponent(t.ticker)}`)))(it); };
-    const draw = () => { list.replaceChildren(...items.map((it, i) => h('button', { type: 'button', role: 'option', 'aria-selected': String(i === sel), on: { mousedown: e => { e.preventDefault(); pick(it); } } }, h('b', {}, it.ticker), ' ', h('span', { class: 'muted' }, it.name), it.asset ? h('span', { class: 'badge info' }, 'market') : ''))); list.hidden = !items.length; };
-    input.addEventListener('input', () => { clearTimeout(timer); const q = input.value.trim(); if (!q) { items = []; draw(); return; } timer = setTimeout(() => { const extra = assetHits(q); items = extra; draw(); api('sec/search', { q, limit: 8 }).then(r => { items = [...extra, ...r].slice(0, 10); sel = -1; draw(); }).catch(() => { }); }, 180); });
+    let timer, items = [], sel = -1, note = '', seq = 0, pending = null, looked = '';
+    const pick = it => { seq++; pending = null; clearTimeout(timer); list.hidden = true; input.value = opts.keep ? it.ticker : ''; (onPick || (t => go(isAsset(t.ticker) ? `/asset/${encodeURIComponent(t.ticker)}` : `/stock/${encodeURIComponent(t.ticker)}`)))(it); };
+    const draw = () => {
+      list.replaceChildren(...items.map((it, i) => h('button', { type: 'button', role: 'option', 'aria-selected': String(i === sel), on: { mousedown: e => { e.preventDefault(); pick(it); } } }, h('b', {}, it.ticker), ' ', h('span', { class: 'muted' }, it.name), it.asset ? h('span', { class: 'badge info' }, 'market') : '')),
+        ...(note ? [h('div', { class: 'ac-note small muted', role: 'status' }, note)] : []));
+      list.hidden = !items.length && !note;
+    };
+    // Only the newest search may fill the list: a slow answer to an earlier keystroke is dropped.
+    const lookup = q => {
+      const mine = ++seq, extra = assetHits(q);
+      items = extra; sel = -1; note = extra.length ? '' : 'Searching…'; draw();
+      return pending = api('sec/search', { q, limit: 8 }).then(r => { if (mine !== seq) return; items = [...extra, ...r].slice(0, 10); note = items.length ? '' : `No US-listed stock matches “${q}”.`; },
+        e => { if (mine === seq) note = e.snapshot ? 'Search needs live data.' : 'Could not search just now. Press Enter to try again.'; })
+        .then(() => { if (mine !== seq) return false; pending = null; draw(); return true; });
+    };
+    // Enter opens the highlighted row, else the exact ticker, else the best match; it waits for the answer if needed.
+    const enter = async () => {
+      const q = input.value.trim();
+      if (!q) return;
+      if (items[sel]) return pick(items[sel]);
+      clearTimeout(timer);
+      if (looked !== q || !items.length || pending) { looked = q; if (!await lookup(q)) return; }
+      const hit = items.find(it => it.ticker.toUpperCase() === q.toUpperCase()) || items[0];
+      if (hit) pick(hit);
+    };
+    input.addEventListener('input', () => { clearTimeout(timer); const q = input.value.trim(); seq++; pending = null; sel = -1; if (!q) { items = []; note = ''; looked = ''; draw(); return; } timer = setTimeout(() => { looked = q; lookup(q); }, 180); });
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); draw(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); draw(); e.preventDefault(); }
-      else if (e.key === 'Enter') { e.preventDefault(); if (items[sel]) pick(items[sel]); else if (input.value.trim()) pick({ ticker: input.value.trim().toUpperCase(), name: '' }); }
+      else if (e.key === 'Enter') { e.preventDefault(); enter(); }
       else if (e.key === 'Escape') { list.hidden = true; }
     });
     input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
