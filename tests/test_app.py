@@ -186,6 +186,18 @@ def check_stakes():
     assert inv["private"] and inv["name"] == "Microsoft", inv
     assert stakes._same("SPACE EXPLORATION TECHN CORP", "SpaceX") and not stakes._same("Space Coast Bank", "SpaceX")
     assert stakes._same("Anthropic, PBC", "Anthropic")
+    top = {t["name"]: t["ticker"] for i in ov["investors"] for t in i["top"]}
+    assert top["SPACE EXPLORATION TECHN CORP"] == "SPCX" and top["CME GROUP INC"] == "CME" and top["PLANET LABS PBC"] == "PL", top
+    held = {h["name"]: h["ticker"] for h in app.ROUTES["stakes/investor"]["fn"](id="SoftBank")["holdings"]}
+    assert held["PACIFIC BIOSCIENCES CALIF IN"] == "PACB" and held["ESS TECH IN"] == "", held
+    from sources import cusips
+    real, cusips.load = cusips.load, lambda: {"111111111": "OLD"}
+    try:  # by CUSIP, else an earlier answer, else the same full name; never a near-miss
+        got = cusips.build({"037833100": "APPLE COMPUTER", "111111111": "GONE CO", "222222222": "NVIDIA CORPORATION",
+                            "333333333": "NVIDIA THERAPEUTICS INC"}, progress=lambda s: None)
+    finally:
+        cusips.load = real
+    assert got == {"037833100": "AAPL", "111111111": "OLD", "222222222": "NVDA"}, got
 
 
 def check_officials():
