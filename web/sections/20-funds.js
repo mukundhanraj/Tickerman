@@ -8,6 +8,8 @@
 
   function fundView(box, fund) {
     box.replaceChildren();
+    box.style.cssText = 'min-height:80vh;scroll-margin-top:70px';   // the list above is long: bring the fund into view
+    box.scrollIntoView({ block: 'start' });
     load(box, 'funds/holdings', { cik: fund.ciks ? fund.ciks[0] : fund.cik }, d => {
       const hist = h('div');
       const histBtn = h('button', { class: 'btn sm', type: 'button' }, 'Load 2 years of history (downloads 8 filings, slow the first time)');
@@ -25,7 +27,7 @@
         h('div', { class: 'row' }, h('h2', { style: 'flex:1;border:0;margin:0' }, d.name),
           starBtn({ id: `fund:${d.cik}`, type: 'Fund', title: d.name, url: d.url })),
         h('p', { class: 'small muted' }, `Quarter ending ${fmt.date(d.period)}, filed ${fmt.date(d.filed)}. `, h('a', { href: d.url }, 'Original filing'), '. ', d.note),
-        fund.closed ? h('p', { class: 'note' }, fund.closed) : null,
+        fund.about ? h('p', { class: 'note' }, fund.about) : null,
         h('div', { class: 'grid' },
           h('div', { class: 'cell' }, h('div', { class: 'lbl' }, 'US stocks reported'), h('div', { class: 'big' }, fmt.usd(d.total_value)),
             h('div', { class: 'chg' }, d.prev_total_value ? `${fmt.signed((d.total_value / d.prev_total_value - 1) * 100)}% vs previous quarter` : '')),

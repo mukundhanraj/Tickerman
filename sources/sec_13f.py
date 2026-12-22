@@ -161,7 +161,7 @@ def _pick_cik(fund):
 
 def _person(p):
     label = p["name"] if p["name"].split()[0].strip(",") in p["firm"] else f"{p['name']} ({p['firm']})"
-    return {"name": label, "kind": "Famous investor", "ciks": [p["cik"]], "closed": p.get("closed", "")}
+    return {"name": label, "kind": "Famous investor", "ciks": [p["cik"]], "about": p.get("closed") or p.get("about", "")}
 
 
 @route("funds/list", "The preset list of big institutions and famous investors")

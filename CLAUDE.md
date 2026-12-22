@@ -46,15 +46,16 @@ Muku's personal stock-research website (StockNest-style), on free tiers. Two Cla
 - BLS: use the per-release schedule pages (the .ics only covers the current year).
 - House PTRs: pypdf in the nightly. Executive 278-T: whitehouse.gov/disclosures (President/VP) and the OGE PAS Index JSON. Scanned PDFs are OCR'd (tesseract 300 dpi `--psm 4`), and names are matched to tickers in `officials.match`.
 - Analysts: FMP free returns 402. Alpha Vantage EARNINGS_ESTIMATES is free; OVERVIEW is premium. Ratings come from Finnhub. There is no free price-target source.
+- 13F people live in `data/superinvestors.json` (used by Funds & insiders and Smart money; `aka` = search aliases, `about` = note on the fund page, `closed` = note + left out of the nightly book). Some managers still file in thousands; `parse_info_table` detects it.
 - 13F: Microsoft/Meta/Apple/Oracle/Comcast file none. `data/private_stakes.json` is hand-checked (source, date and confidence on every entry).
 - No free sources: PIB (403, link instead), UPI category data (monthly CSVs in `data/upi_mcc/`), earnings transcripts (link to IR pages).
 
 ## Status
-Done: v2.0–v2.7 (stock pages/score/DCF/compare/screener, rename + UI, portfolio risk, Google sync, Congress + executive trades, supply chain, markets/quant/analysts/news/economy calendar, crypto, "Who owns what" + IPO watch).
+Done: v2.0–v2.7 (stock pages/score/DCF/compare/screener, rename + UI, portfolio risk, Google sync, Congress + executive trades, supply chain, markets/quant/analysts/news/economy calendar, crypto, "Who owns what" + IPO watch); Dec 22: Funds & insiders lists and finds famous investors by name.
 
 Holdings on "Who owns what" link to stock pages: `sources/cusips.py` maps CUSIP to ticker from the SEC fails-to-deliver files, nightly into `data/cusip_tickers.json`. Don't link holdings with `officials.match`: it is loose (built for OCR) and picks wrong companies.
 
-In progress: missing famous investors in Funds & insiders + search by person name (Dec 22).
+In progress: nothing claimed.
 
 Open:
 - PR #1 (EGM plugin) waits for Muku's OK.

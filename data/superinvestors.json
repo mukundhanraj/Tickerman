@@ -23,7 +23,7 @@
   {"name": "Chuck Akre", "firm": "Akre Capital Management", "search": "AKRE CAPITAL MANAGEMENT", "cik": "0001112520"},
   {"name": "Mohnish Pabrai", "firm": "Dalal Street", "search": "DALAL STREET", "cik": "0001549575"},
   {"name": "Bruce Berkowitz", "firm": "Fairholme Capital", "search": "FAIRHOLME CAPITAL MANAGEMENT", "cik": "0001056831"},
-  {"name": "Howard Marks", "firm": "Oaktree Capital", "search": "OAKTREE CAPITAL MANAGEMENT", "cik": "0000949509"},
+  {"name": "Howard Marks", "firm": "Oaktree Capital", "search": "OAKTREE CAPITAL MANAGEMENT", "cik": "0000949509", "about": "Since the September 2026 quarter, Oaktree's holdings are reported inside Brookfield Corporation's 13F, so this is its last separate report (June 2026)."},
   {"name": "George Soros", "firm": "Soros Fund Management", "search": "SOROS FUND MANAGEMENT", "cik": "0001029160"},
   {"name": "Tweedy, Browne", "firm": "Tweedy, Browne Co", "search": "TWEEDY, BROWNE", "cik": "0000732905"},
   {"name": "Dodge & Cox", "firm": "Dodge & Cox", "search": "DODGE & COX", "cik": "0000200217"},

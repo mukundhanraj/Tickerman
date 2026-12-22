@@ -77,10 +77,10 @@ def prepare_v2():
     """Build the market table and the famous-investor book up front (in real use they build in the background)."""
     from pathlib import Path as _P
     from sources import market, smartmoney
-    check_people()   # before the list is swapped for the fixture below
+    check_people()
     nowhere = _P(tempfile.mkdtemp()) / "none.json"   # ignore the real nightly files committed in data/
     market.MARKET_FILE = smartmoney.BOOK_PREBUILT = smartmoney.POLITICIANS_PREBUILT = nowhere
-    smartmoney.INVESTORS[:] = [{"name": "Vanguard", "firm": "Vanguard Group", "search": "VANGUARD", "cik": "0000102909"}]
+    smartmoney.INVESTORS = [{"name": "Vanguard", "firm": "Vanguard Group", "search": "VANGUARD", "cik": "0000102909"}]
     market.table(wait=True)
     smartmoney.book(wait=True)
 
