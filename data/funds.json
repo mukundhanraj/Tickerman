@@ -15,6 +15,6 @@
   {"name": "Bridgewater Associates", "kind": "Hedge fund", "ciks": ["0001350694"]},
   {"name": "Renaissance Technologies", "kind": "Hedge fund", "ciks": ["0001037389"]},
   {"name": "Citadel Advisors", "kind": "Hedge fund", "ciks": ["0001423053"]},
-  {"name": "Pershing Square (Bill Ackman)", "kind": "Famous investor", "ciks": ["0001336528"]},
+  {"name": "Pershing Square (Bill Ackman)", "kind": "Famous investor", "ciks": ["0002026053", "0001336528"]},
   {"name": "ARK Investment Management", "kind": "Thematic manager", "ciks": ["0001697748"]}
 ]
