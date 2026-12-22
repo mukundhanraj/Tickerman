@@ -39,6 +39,9 @@ if "stakes" in only:
         sb = stakes.build_book(lambda s: print("stakes:", s, flush=True))
         (ROOT / "data" / "stakes_book.json").write_text(json.dumps(sb, separators=(",", ":")), encoding="utf-8")
         print(f"stakes_book.json: {len(sb['investors'])} companies and VC firms")
+        from sources import cusips
+        ct = cusips.build({c: h[0] for i in sb["investors"] for c, h in i["holdings"].items()})
+        cusips.FILE.write_text(json.dumps(ct, separators=(",", ":")), encoding="utf-8")
     except Exception as exc:
         print("stakes book failed:", exc)
     try:

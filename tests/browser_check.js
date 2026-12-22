@@ -55,6 +55,15 @@ const { chromium } = require('playwright');
   if (polHref) for (const tb of ['Trades', 'Activity']) { await page.click(`main button:text-is("${tb}")`); await page.waitForTimeout(500); }
   await visit('/owners', 'owners', 2500);
   if (!(await page.innerText('main')).includes('Anthropic')) errors.push('owners page missing private stakes');
+  for (const [name, path] of [['SPACE EXPLORATION TECHN CORP', '/stock/SPCX'], ['CME GROUP INC', '/stock/CME'], ['PLANET LABS PBC', '/stock/PL']]) {
+    const href = await page.getAttribute(`.cell li a:text-is("${name}")`, 'href');
+    if (href !== path) errors.push(`owners card: ${name} links to ${href}`);
+  }
+  if (await page.locator('.cell li:not(:has(a))').count()) errors.push('owners card has a holding without a link');
+  const before = errors.length;
+  await page.click('.cell li a:text-is("SPACE EXPLORATION TECHN CORP")'); await page.waitForTimeout(500);
+  if (!page.url().endsWith('/stock/SPCX')) errors.push('clicking a holding opened ' + page.url());
+  for (let i = errors.length - 1; i >= before; i--) if (/console:.*(404|502|400)/.test(errors[i])) errors.splice(i, 1);  // SPCX has no fixture data
   await visit('/owners/company/Anthropic', 'owners-company', 2000);
   if (!(await page.innerText('main')).includes('Amazon')) errors.push('who-owns page missing Amazon');
   await visit('/owners/investor/Microsoft', 'owners-investor', 2000);

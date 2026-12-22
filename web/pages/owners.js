@@ -7,6 +7,8 @@
   const conf = c => h('span', { class: 'small ' + (/^(High|Exact)/.test(c || '') ? 'good' : /^Medium/.test(c || '') ? 'warn' : 'muted') }, c || '');
   const srcLink = s => s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.source || 'Source') : '';
   const invLink = (id, label) => h('a', { href: `/owners/investor/${encodeURIComponent(id)}` }, label || id);
+  const ownersHref = name => `/owners/company/${encodeURIComponent(name)}`;
+  const holdingLink = r => h('a', { href: r.ticker ? `/stock/${encodeURIComponent(r.ticker)}` : ownersHref(r.name), title: r.ticker || 'No stock page found; shows who owns it' }, r.name);
   const privTable = rows => table([
     { label: 'Company', get: s => h('a', { href: `/owners/company/${encodeURIComponent(s.company)}` }, h('b', {}, s.company)) },
     { label: 'Investor', get: s => invLink(s.investor) },
@@ -26,7 +28,7 @@
           d.investors.some(i => i.period) ? h('div', { class: 'grid' }, d.investors.filter(i => i.period).map(i => h('div', { class: 'cell' },
             h('div', { class: 'lbl' }, invLink(i.firm, i.name), ' ', kindBadge(i.kind)),
             h('div', { class: 'small muted' }, `${fmt.usd(i.total)} in ${i.positions} stocks · ${fmt.date(i.period)}`),
-            h('ol', { class: 'small' }, i.top.map(t => h('li', {}, `${t.name} `, h('span', { class: 'muted' }, fmt.pct(t.pct, 1)))))))) :
+            h('ol', { class: 'small' }, i.top.map(t => h('li', {}, holdingLink(t), ' ', h('span', { class: 'muted' }, fmt.pct(t.pct, 1)))))))) :
             h('p', { class: 'note' }, 'The 13F holdings appear after the next nightly data run.')),
         panel('VC firms: portfolio companies from their own websites', h('span', { class: 'small muted' }, 'names only, firms don\'t publish amounts'),
           d.vc.length ? table([{ label: 'Firm', get: f => invLink(f.firm) }, { label: 'Companies', n: 1, get: f => f.count },
@@ -89,10 +91,11 @@
           h('h1', {}, d.firm, ' ', kindBadge(d.kind)),
           d.private.length ? panel('Reported private stakes', '', privTable(d.private)) : '',
           d.holdings.length ? panel(`Listed holdings (13F, ${fmt.date(d.period)})`, h('span', { class: 'small muted' }, `${fmt.usd(d.total)} in ${d.holdings.length} stocks`),
-            h('div', { class: 'wbars' }, d.holdings.slice(0, 10).map(r => h('div', { class: 'wb' }, h('b', {}, r.name), h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(1, r.pct).toFixed(1)}%` })), h('span', {}, fmt.pct(r.pct, 1))))),
-            table([{ label: 'Company', get: r => h('a', { href: `/owners/company/${encodeURIComponent(r.name)}` }, r.name) },
+            h('div', { class: 'wbars' }, d.holdings.slice(0, 10).map(r => h('div', { class: 'wb' }, h('b', {}, holdingLink(r)), h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(1, r.pct).toFixed(1)}%` })), h('span', {}, fmt.pct(r.pct, 1))))),
+            table([{ label: 'Company', get: holdingLink },
               { label: 'Value', n: 1, get: r => fmt.usd(r.value) }, { label: '% of 13F', n: 1, get: r => fmt.pct(r.pct, 1) },
-              { label: 'Last quarter', get: r => h('span', { class: r.action === 'New' || r.action === 'Added' ? 'good' : r.action === 'Reduced' ? 'bad' : 'muted' }, r.action + (r.change_pct != null && r.action !== 'Same' ? ` ${fmt.pct(r.change_pct, 0)}` : '')) }], d.holdings),
+              { label: 'Last quarter', get: r => h('span', { class: r.action === 'New' || r.action === 'Added' ? 'good' : r.action === 'Reduced' ? 'bad' : 'muted' }, r.action + (r.change_pct != null && r.action !== 'Same' ? ` ${fmt.pct(r.change_pct, 0)}` : '')) },
+              { label: '', get: r => h('a', { class: 'small', href: ownersHref(r.name) }, 'Who owns it') }], d.holdings),
             d.sold.length ? h('p', { class: 'small muted' }, 'Sold out last quarter: ' + d.sold.join(', ')) : '') : '',
           d.portfolio.length ? panel(`Portfolio companies (${d.portfolio.length})`, h('a', { class: 'small', href: d.portfolio_url, target: '_blank', rel: 'noopener' }, 'from the firm\'s website'),
             h('div', { class: 'search' }, q), list,
