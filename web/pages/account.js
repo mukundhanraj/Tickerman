@@ -18,7 +18,7 @@
         box.replaceChildren();
         if (!cfg) { box.append(h('div', { class: 'spin' }, 'Checking…')); setTimeout(draw, 600); return; }
         if (a.email) {
-          box.append(h('div', { class: 'panel-h' }, 'Signed in'),
+          box.append(h('h2', { class: 'panel-h' }, 'Signed in'),
             h('p', {}, 'Signed in as ', h('b', {}, a.email), '. ', h('span', { class: 'muted' }, a.status || '')),
             h('p', { class: 'small muted' }, 'Changes save automatically a second after you make them. Saved here: portfolio, watchlist, starred items, screener settings and "what changed" marks.'),
             h('button', { class: 'btn', type: 'button', on: { click: async () => { await T.signOut(); draw(); } } }, 'Sign out'),
@@ -27,12 +27,12 @@
         }
         if (cfg.enabled && cfg.storage !== 'none') {
           const btn = h('div', { class: 'gbtn' });
-          box.append(h('div', { class: 'panel-h' }, 'Sign in'), btn,
+          box.append(h('h2', { class: 'panel-h' }, 'Sign in'), btn,
             h('p', { class: 'small muted' }, 'Anything already in this browser is added to your saved data the first time you sign in.'));
           T.googleButton(btn, draw);
           return;
         }
-        box.append(h('div', { class: 'panel-h' }, 'Sign-in is not set up yet'),
+        box.append(h('h2', { class: 'panel-h' }, 'Sign-in is not set up yet'),
           h('p', {}, 'Three free settings are needed in your Vercel project (then redeploy):'),
           h('ol', {}, SETUP.map(([k, text]) => h('li', { class: (cfg.missing || []).includes(k) ? '' : 'muted' }, h('b', {}, (cfg.missing || []).includes(k) ? 'Missing: ' : 'Done: '), text))),
           h('p', { class: 'small muted' }, 'Until then, everything is saved in this browser only.'));

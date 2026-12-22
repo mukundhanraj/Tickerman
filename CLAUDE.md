@@ -27,13 +27,14 @@ Muku's personal stock-research website (StockNest-style), on free tiers. Two Cla
 - Routes: `@route("group/name")` in `sources/*.py`, auto-loaded by `core/registry.py`. Copy `sources/_template.py`.
 - `core/http.py`: `fetch`/`get_json`/`get_text` return `(content, at)` with a disk cache (`live`, `daily`, `slow`, `forever`). Errors show the host only: never leak keys.
 - `core/account.py`: Google sign-in, `tm_session` cookie, `ALLOWED_EMAILS`, sync of `gains.*` keys to Upstash.
-- Frontend: vanilla JS, no build. `web/core.js` (router `Tickerman.page`, NAV/TOOLS), `web/charts.js`, `web/pages/*.js`, `web/app.css`.
+- Frontend: vanilla JS, no build. `web/ui.js` (icons, glossary), `web/core.js` (router `Tickerman.page`, `MENU`), `web/charts.js`, `web/pages/*.js`, `web/app.css`.
 - Nightly: `.github/workflows/nightly-data.yml` runs `tools/build_market.py` into `data/*.json` (market, 13F books, politicians, stakes, VC portfolios). Dispatch: `gh api -X POST repos/mukundhanraj/Tickerman/actions/workflows/nightly-data.yml/dispatches -f ref=main`.
 - Diagnose: `.github/workflows/diagnose.yml` runs `tools/diagnose.py` on GitHub runners. Cloud containers can't reach SEC/FINRA/Yahoo/FRED, so check live APIs this way.
 
 ## Tests
 - `python3 tests/test_app.py` must print ALL PASSED. New route = fixture + CALLS entry + assertions.
 - `python3 tests/test_app.py --serve` (port 8765), then `node tests/browser_check.js` must print BROWSER OK.
+- UI changes: follow `docs/DESIGN.md`; after a color change `node tests/contrast_check.js` must print CONTRAST OK.
 
 ## Env vars (Vercel)
 `GAINS_CONTACT_EMAIL` (required for SEC), `GAINS_PASSWORD`, `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, `KV_REST_API_URL`/`KV_REST_API_TOKEN`, `TICKERMAN_SECRET`. Optional free keys: `TIINGO_KEY`, `ALPHAVANTAGE_API_KEY`, `FINNHUB_API_KEY`, `FMP_API_KEY`, `FRED_API_KEY`.
@@ -56,6 +57,8 @@ Done: v2.0–v2.7 (stock pages/score/DCF/compare/screener, rename + UI, portfoli
 Smart money > Famous investors: pick a person for a detailed view at `/smart/investors/:cik` (route `smart/investor`, read from the nightly book, no live SEC call except the History button).
 
 Holdings on "Who owns what" and Famous investors link to stock pages: `sources/cusips.py` maps CUSIP to ticker from the SEC fails-to-deliver files, nightly into `data/cusip_tickers.json` (`tools/build_market.py cusips`). ETFs and delisted companies have no ticker there and stay plain text. Don't link holdings with `officials.match`: it is loose (built for OCR) and picks wrong companies.
+
+v3.0 (Dec 22): UI redesign. The version before it is on branch `backup/v2.7-before-redesign`.
 
 In progress: nothing claimed.
 

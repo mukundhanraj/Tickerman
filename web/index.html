@@ -5,38 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tickerman</title>
 <meta name="claude:search" content="Tickerman, a personal stock research website. Each stock has a page with its price, valuation multiples, 5-year valuation bands, a six-part score compared with industry peers, full quarterly and annual financial statements, insider, fund, famous-investor and Congress trades, short interest, 8-K events and a DCF calculator. There is also a screener, a compare tool, an earnings calendar, a portfolio tracker, and country, macro and government-spending research.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0a0e17">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
-<script>try{var t=localStorage.getItem("gains.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem("gains.theme");if(t)document.documentElement.dataset.theme=t;var z=localStorage.getItem("gains.size");if(z)document.documentElement.dataset.size=z}catch(e){}</script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <div class="shell">
-  <aside class="side" id="side" aria-label="Site menu">
-    <a class="brand" href="/"><span class="logo" aria-hidden="true">T</span>Tickerman</a>
-    <div id="sidenav"></div>
+  <aside class="side" id="side" aria-label="Menu">
+    <div class="side-top">
+      <a class="brand" href="/"><img class="logo" src="/icon.svg" alt="" width="32" height="32">Tickerman</a>
+      <button type="button" class="iconbtn" id="side-close" aria-label="Close menu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <nav id="sidenav" aria-label="All pages"></nav>
     <div class="side-foot">
       <div id="acct" class="acct"></div>
-      <button type="button" class="btn sm" id="theme-btn">Light theme</button>
+      <div id="sizer" class="sizer" role="group" aria-label="Text size"></div>
       <div class="small muted" id="side-ver"></div>
     </div>
   </aside>
-  <div class="maincol">
+  <div class="maincol" id="maincol">
     <header class="top">
       <div class="top-in">
-        <button type="button" class="menu-btn" id="menu-btn" aria-label="Open menu" aria-controls="side" aria-expanded="false">☰</button>
-        <nav id="nav" aria-label="Pages"></nav>
+        <a class="brand" href="/" aria-label="Tickerman home"><img class="logo" src="/icon.svg" alt="" width="32" height="32"><span>Tickerman</span></a>
         <div id="searchbox" class="searchbox"></div>
-        <div id="status" class="status" aria-live="polite"></div>
+        <div id="status" class="status"></div>
+        <button type="button" class="iconbtn" id="theme-btn" aria-label="Switch theme"></button>
       </div>
     </header>
-    <main id="main" class="wrap"><p class="muted">Loading…</p></main>
+    <main id="main" class="wrap" tabindex="-1"><p class="muted">Loading…</p></main>
     <footer class="wrap foot">
       <p>Tickerman · free public data: SEC EDGAR, FINRA, House Clerk, Yahoo Finance and Stooq prices, FRED, World Bank, IMF, Federal Register, USAspending, Grants.gov, NPCI, RBI. Not investment advice.</p>
     </footer>
   </div>
+  <nav class="bottombar" id="bottombar" aria-label="Main pages">
+    <button type="button" id="menu-btn" aria-controls="side" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+  </nav>
 </div>
-<div id="tip" class="tip" hidden></div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<div id="announce" class="sr" role="status"></div>
+<script src="/ui.js"></script>
 <script src="/core.js"></script>
 <script src="/charts.js"></script>
 <!-- Pages. To add one, drop a file in pages/ or sections/ and add a line here (see README). -->

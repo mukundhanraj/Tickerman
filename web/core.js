@@ -1,6 +1,7 @@
 /* Tickerman core: section registry, routing, data access, stars, and small UI helpers.
    A section file calls Tickerman.section({id, title, order, refreshMinutes, render(root, ctx)}). */
 (function () {
+  const { icon, meaning } = window.TickermanUI;
   const sections = [];
   const state = { live: null, current: null, timer: null, snapshot: null };
 
@@ -88,7 +89,7 @@
     saveStars(list); return i < 0;
   }
   function starBtn(item) {
-    const b = h('button', { class: 'star', type: 'button', 'aria-pressed': String(isStarred(item.id)), title: 'Star to check later', 'aria-label': `Star ${item.title}` }, '★');
+    const b = h('button', { class: 'star', type: 'button', 'aria-pressed': String(isStarred(item.id)), title: 'Star to check later', 'aria-label': `Star ${item.title}` }, icon('star'));
     b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(toggleStar(item))); });
     return b;
   }
@@ -98,14 +99,39 @@
   function showTip(ev, text) { const t = tip(); t.hidden = false; t.textContent = text; const x = Math.min(ev.clientX + 12, innerWidth - 270); t.style.left = x + 'px'; t.style.top = (ev.clientY + 14) + 'px'; }
   function hideTip() { tip().hidden = true; }
 
+  // A finance term with a dotted underline: hover, focus or tap shows what it means. Unknown terms stay plain text.
+  function term(label) {
+    const text = meaning(label);
+    if (!text) return label;
+    const b = h('button', { type: 'button', class: 'term' }, label);
+    const show = () => {
+      const t = tip(), r = b.getBoundingClientRect();
+      t.hidden = false; t.textContent = text;
+      t.style.left = Math.max(8, Math.min(r.left, innerWidth - t.offsetWidth - 8)) + 'px';
+      t.style.top = (r.bottom + 8 + t.offsetHeight > innerHeight ? r.top - t.offsetHeight - 8 : r.bottom + 8) + 'px';
+      b.setAttribute('aria-describedby', 'tip');
+    };
+    const hide = () => { hideTip(); b.removeAttribute('aria-describedby'); };
+    for (const ev of ['pointerenter', 'focus', 'click']) b.addEventListener(ev, show);
+    for (const ev of ['pointerleave', 'blur']) b.addEventListener(ev, hide);
+    return b;
+  }
+
+  // Says what a chart shows in words, for screen readers.
+  function chartLabel(label, pts, f) {
+    if (pts.length < 2) return label;
+    const ys = pts.map(p => p.y), a = pts[0], b = pts[pts.length - 1];
+    return `${label}. From ${f(a.y)} (${a.x}) to ${f(b.y)} (${b.x}). Lowest ${f(Math.min(...ys))}, highest ${f(Math.max(...ys))}.`;
+  }
+
   /* points: [{x: label/date string, y: number, f?: bool forecast}] */
   function lineChart(points, opts = {}) {
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'chart' + (opts.small ? ' sm' : ''));
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', opts.label || 'Chart');
     const pts = points.filter(p => p.y != null && !isNaN(p.y));
+    svg.setAttribute('aria-label', chartLabel(opts.label || 'Chart', pts, opts.format || (v => fmt.num(v, 2))));
     const draw = () => {
       const W = svg.clientWidth || 600, H = svg.clientHeight || (opts.small ? 60 : 220);
       while (svg.firstChild) svg.firstChild.remove();
@@ -165,7 +191,7 @@
 
   function table(cols, rows) {
     const t = h('table', { class: 'stack' },
-      h('thead', {}, h('tr', {}, cols.map(c => h('th', { class: c.n ? 'n' : '' }, c.label)))),
+      h('thead', {}, h('tr', {}, cols.map(c => h('th', { class: c.n ? 'n' : '', scope: 'col' }, c.label || h('span', { class: 'sr' }, 'Actions'))))),
       h('tbody', {}, rows.map(r => h('tr', {}, cols.map(c => h('td', { class: c.n ? 'n' : '', 'data-l': c.label }, c.get(r)))))));
     return h('div', { class: 'scroll' }, t);
   }
@@ -176,6 +202,13 @@
     for (const it of items) box.append(h('button', { type: 'button', 'data-id': it.id, 'aria-pressed': 'false', on: { click: () => pick(it.id) } }, it.label));
     queueMicrotask(() => pick(initial || items[0].id));
     return box;
+  }
+
+  // Tabs that are links. On narrow screens they scroll sideways, starting at the current one.
+  function subnav(label, items, current) {
+    const nav = h('nav', { class: 'subnav', 'aria-label': label }, items.map(([id, text, href]) => h('a', { href, 'aria-current': id === current ? 'page' : null }, text)));
+    requestAnimationFrame(() => { const on = nav.querySelector('[aria-current]'); if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 48; });
+    return nav;
   }
 
   // ---------- pages, sections and routing ----------
@@ -207,26 +240,40 @@
     history[replace ? 'replaceState' : 'pushState'](null, '', url);
     render();
     scrollTo(0, 0);
+    document.getElementById('main').focus({ preventScroll: true });   // keyboard and screen-reader users land on the new page
+  }
+  // Background refreshes: redraw only if you haven't touched the page, otherwise offer a button.
+  function refresh() {
+    if (!state.touched) return render();
+    const main = document.getElementById('main');
+    if (!main.querySelector('.fresh')) main.prepend(h('p', { class: 'note fresh', role: 'status' }, 'Newer data may be available. ', h('button', { class: 'btn sm', type: 'button', on: { click: () => render() } }, 'Refresh this page')));
   }
   function render() {
+    state.touched = false;
     const { pg, params } = resolveRoute();
     state.current = pg;
     const navId = pg.nav || (pg.path || '').split('/')[1] || 'home';
     const path = location.pathname.replace(/\/+$/, '') || '/';
     if (navId === 'stock' && params.ticker) { const t = params.ticker.toUpperCase(); if (t !== lastTicker()) { try { localStorage.setItem('gains.lastTicker', t); } catch { } } }
     buildNav();
-    for (const a of document.querySelectorAll('#nav a')) a.toggleAttribute('aria-current', false), a.dataset.id === navId && a.setAttribute('aria-current', 'page');
-    const full = navId === 'stock' ? path + (params.tab ? '' : '/overview') : path;
-    for (const a of document.querySelectorAll('#sidenav a')) { const on = navId === 'stock' ? a.dataset.path === full : a.dataset.id === navId; a.toggleAttribute('aria-current', false); if (on) a.setAttribute('aria-current', 'page'); }
-    document.body.classList.remove('side-open'); const mb = document.getElementById('menu-btn'); if (mb) mb.setAttribute('aria-expanded', 'false');
+    // The closest menu entry: '/markets/crypto' beats '/markets'; pages outside the menu use their own nav id.
+    for (const box of ['sidenav', 'bottombar']) {
+      const links = [...document.querySelectorAll(`#${box} a`)];
+      const under = links.filter(a => a.dataset.at !== '/' && (path === a.dataset.at || path.startsWith(a.dataset.at + '/'))).sort((a, b) => b.dataset.at.length - a.dataset.at.length)[0];
+      const on = under || links.find(a => a.dataset.at === (navId === 'home' ? '/' : '/' + navId));
+      for (const a of links) a === on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    }
+    hideTip();
+    openMenu(false);
     document.title = (typeof pg.title === 'function' ? pg.title(params) : pg.title) ? `${typeof pg.title === 'function' ? pg.title(params) : pg.title} · Tickerman` : 'Tickerman';
+    const say = document.getElementById('announce'); if (say && say.textContent !== document.title) say.textContent = document.title;
     const main = document.getElementById('main');
     main.replaceChildren();
     if (state.live && state.contactSet === false) main.append(h('p', { class: 'note' }, h('b', {}, 'One setting missing. '), state.hosted ? 'The website cannot see GAINS_CONTACT_EMAIL, so the SEC refuses its requests. In Vercel open your project, then Settings, then Environment Variables. Add the key GAINS_CONTACT_EMAIL with your email as the value, tick Production, and save. Then open Deployments, click ⋯ on the newest one and choose Redeploy. A variable only reaches the site after a redeploy.' : 'The SEC blocks tools that do not give a contact email, so company, fund and insider data may fail. Open settings.bat in Notepad, put your email after "set GAINS_CONTACT_EMAIL=", save, then close and restart Tickerman.'));
     if (!state.live) main.append(h('p', { class: 'note' }, h('b', {}, 'Preview. '), 'This copy shows the hand-checked research only. The Tickerman website fills every page with live data from the SEC and other free sources.'));
     try { pg.render(main, params, ctx); } catch (e) { main.append(h('div', { class: 'err' }, `This page failed to draw: ${e.message}`)); console.error(e); }
     clearInterval(state.timer);
-    if (state.live && pg.refreshMinutes) state.timer = setInterval(() => { if (!document.hidden) render(); stamp(); }, pg.refreshMinutes * 60000);
+    if (state.live && pg.refreshMinutes) state.timer = setInterval(() => { if (!document.hidden) { refresh(); stamp(); } }, pg.refreshMinutes * 60000);
     stamp();
   }
   function stamp() {
@@ -236,34 +283,52 @@
       state.live ? h('span', {}, h('b', {}, 'Live'), ` · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)
         : h('span', {}, h('b', {}, 'Preview')));
   }
-  const NAV = [['stock', 'Stock'], ['markets', 'Markets'], ['politicians', 'Politicians'], ['owners', 'Who owns what'], ['compare', 'Compare'], ['screener', 'Screener'], ['quant', 'Quant'], ['supply', 'Supply chain'], ['calendar', 'Calendar'], ['smart', 'Smart money'], ['portfolio', 'Portfolio']];
-  const STOCK_TABS = [['overview', 'Overview', '▤'], ['score', 'Score', '◎'], ['financials', 'Financials', '▦'], ['holdings', 'Holdings', '◉'], ['shorts', 'Shorts', '↘'], ['events', 'Events', '⚑'], ['dcf', 'DCF calculator', 'Σ']];
-  const TOOLS = [['markets', 'Markets', '◷'], ['markets/crypto', 'Crypto', '₿'], ['politicians', 'Politicians', '⚑'], ['owners', 'Who owns what', '◈'], ['owners/ipos', 'IPO watch', '✦'], ['compare', 'Compare', '⇄'], ['screener', 'Screener', '≡'], ['quant', 'Quant tools', '∑'], ['supply', 'Supply chain', '⋔'], ['calendar', 'Calendar', '▣'], ['smart', 'Smart money', '♦'], ['portfolio', 'Portfolio', '◫']];
+  // The menu, by what you want to do. A new section file that isn't listed here is added to the last group.
+  const MENU = [
+    ['', [['', 'Home', 'home'], ['portfolio', 'Portfolio', 'briefcase'], ['starred', 'Starred', 'star']]],
+    ['Research stocks', [['stock', 'Stock page', 'chart'], ['screener', 'Screener', 'sliders'], ['compare', 'Compare', 'compare'], ['supply', 'Supply chain', 'network'], ['companies', 'New filings', 'file'], ['owners/ipos', 'IPO watch', 'rocket']]],
+    ['Who is buying', [['smart', 'Smart money', 'users'], ['politicians', 'Politicians', 'landmark'], ['owners', 'Who owns what', 'building'], ['funds', 'Funds & insiders', 'wallet'], ['etfs', 'ETFs', 'layers']]],
+    ['Markets & economy', [['markets', 'Markets', 'trending'], ['markets/crypto', 'Crypto', 'coin'], ['calendar', 'Calendar', 'calendar'], ['countries', 'Countries', 'globe'], ['money', 'Where money is moving', 'money']]],
+    ['More', [['quant', 'Quant tools', 'flask'], ['data', 'Data & setup', 'database']]],
+  ];
+  const BOTTOM = [['', 'Home', 'home'], ['markets', 'Markets', 'trending'], ['screener', 'Screener', 'sliders'], ['portfolio', 'Portfolio', 'briefcase']];
   const lastTicker = () => { try { return localStorage.getItem('gains.lastTicker') || 'AAPL'; } catch { return 'AAPL'; } };
   let builtFor = null;
   function buildNav() {
     const t = lastTicker();
     if (builtFor === t) return;
     builtFor = t;
-    const nav = document.getElementById('nav');
-    if (nav) nav.replaceChildren(...NAV.map(([id, title]) => h('a', { href: id === 'stock' ? `/stock/${encodeURIComponent(t)}` : `/${id}`, 'data-id': id }, title)));
+    const link = ([id, label, ic]) => h('a', { href: id === 'stock' ? `/stock/${encodeURIComponent(t)}` : `/${id}`, 'data-at': `/${id}` }, icon(ic), h('span', {}, label), id === 'stock' ? h('span', { class: 'tk' }, t) : '');
+    const listed = new Set(MENU.flatMap(([, items]) => items.map(([id]) => id)));
+    const extra = sections.filter(s => !listed.has(s.id)).map(s => [s.id, s.title, 'file']);
     const side = document.getElementById('sidenav');
-    if (!side) return;
-    const link = (href, label, ic, data) => h('a', { href, ...data }, h('span', { class: 'ic', 'aria-hidden': 'true' }, ic), label);
-    side.replaceChildren(
-      link('/', 'Home', '⌂', { 'data-id': 'home' }),
-      h('div', { class: 'grp' }, 'Stock'),
-      h('a', { href: `/stock/${encodeURIComponent(t)}`, 'data-path': `/stock/${t}/overview`, class: 'stk' }, h('span', { class: 'ic', 'aria-hidden': 'true' }, '◆'), 'Stock', h('span', { class: 'tk' }, t)),
-      h('div', { class: 'sub' }, STOCK_TABS.map(([id, label, ic]) => link(`/stock/${encodeURIComponent(t)}${id === 'overview' ? '' : '/' + id}`, label, ic, { 'data-path': `/stock/${t}/${id}` }))),
-      h('div', { class: 'grp' }, 'Tools'),
-      ...TOOLS.map(([id, label, ic]) => link(`/${id}`, label, ic, { 'data-id': id })),
-      h('div', { class: 'grp' }, 'Research'),
-      ...sections.map(s => link(`/${s.id}`, s.title, '•', { 'data-id': s.id })));
+    if (side) side.replaceChildren(...MENU.flatMap(([title, items], i) => [title ? h('h2', { class: 'grp' }, title) : '', ...(i === MENU.length - 1 ? [...items, ...extra] : items).map(link)]).filter(Boolean));
+    const bar = document.getElementById('bottombar'), mb = document.getElementById('menu-btn');
+    if (bar) { bar.querySelectorAll('a').forEach(a => a.remove()); mb.before(...BOTTOM.map(link)); }
+  }
+  // Slide-in menu on tablets and phones. While it is open the page behind can't be reached.
+  function openMenu(open) {
+    const was = document.body.classList.contains('side-open');
+    if (open === was) return;
+    document.body.classList.toggle('side-open', open);
+    for (const id of ['maincol', 'bottombar']) document.getElementById(id).inert = open;
+    const mb = document.getElementById('menu-btn');
+    mb.setAttribute('aria-expanded', String(open));
+    if (open) document.getElementById('side-close').focus(); else if (document.getElementById('side').contains(document.activeElement)) mb.focus();
   }
   function setTheme(t) {
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem('gains.theme', t); } catch { }
-    const b = document.getElementById('theme-btn'); if (b) b.textContent = t === 'light' ? '☾ Dark theme' : '☀ Light theme';
+    const b = document.getElementById('theme-btn'), to = t === 'light' ? 'dark' : 'light';
+    if (b) { b.replaceChildren(icon(t === 'light' ? 'moon' : 'sun')); b.title = `Switch to ${to} theme`; b.setAttribute('aria-label', b.title); }
+  }
+  function sizer() {
+    const box = document.getElementById('sizer');
+    if (!box) return;
+    const now = () => document.documentElement.dataset.size || 'm';
+    const draw = () => { for (const b of box.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.size === now())); };
+    box.append(h('span', {}, 'Text size'), ...[['m', 'Normal text'], ['l', 'Larger text'], ['xl', 'Largest text']].map(([id, label]) => h('button', { type: 'button', 'data-size': id, 'aria-label': label, title: label, on: { click: () => { document.documentElement.dataset.size = id; try { localStorage.setItem('gains.size', id); } catch { } draw(); } } }, 'A')));
+    draw();
   }
   // Non-stock assets the main search knows (they open /asset/SYMBOL instead of a stock page).
   const ASSETS = [['BTC-USD', 'Bitcoin', 'bitcoin btc crypto'], ['ETH-USD', 'Ethereum', 'ethereum eth ether crypto'], ['SOL-USD', 'Solana', 'solana sol crypto'],
@@ -282,14 +347,18 @@
   }
 
   function searchBox(onPick, opts = {}) {
-    const input = h('input', { type: 'search', placeholder: opts.placeholder || 'Search a stock: ticker or name', 'aria-label': 'Search stocks', autocomplete: 'off', class: 'q' });
-    const list = h('div', { class: 'ac', hidden: true, role: 'listbox' });
+    const input = h('input', { type: 'search', placeholder: opts.placeholder || 'Search a stock: ticker or name', 'aria-label': opts.label || 'Search stocks', autocomplete: 'off', class: 'q', value: opts.value || null, role: 'combobox', 'aria-expanded': 'false', 'aria-autocomplete': 'list' });
+    const uid = 'ac' + Math.random().toString(36).slice(2, 8);
+    const list = h('div', { class: 'ac', id: uid, hidden: true, role: 'listbox', 'aria-label': 'Suggestions' });
+    input.setAttribute('aria-controls', uid);
+    const shown = on => { list.hidden = !on; input.setAttribute('aria-expanded', String(on)); if (!on) input.removeAttribute('aria-activedescendant'); };
     let timer, items = [], sel = -1, note = '', seq = 0, pending = null, looked = '';
-    const pick = it => { seq++; pending = null; clearTimeout(timer); list.hidden = true; input.value = opts.keep ? it.ticker : ''; (onPick || (t => go(isAsset(t.ticker) ? `/asset/${encodeURIComponent(t.ticker)}` : `/stock/${encodeURIComponent(t.ticker)}`)))(it); };
+    const pick = it => { seq++; pending = null; clearTimeout(timer); shown(false); input.value = opts.keep ? it.ticker : ''; (onPick || (t => go(isAsset(t.ticker) ? `/asset/${encodeURIComponent(t.ticker)}` : `/stock/${encodeURIComponent(t.ticker)}`)))(it); };
     const draw = () => {
-      list.replaceChildren(...items.map((it, i) => h('button', { type: 'button', role: 'option', 'aria-selected': String(i === sel), on: { mousedown: e => { e.preventDefault(); pick(it); } } }, h('b', {}, it.ticker), ' ', h('span', { class: 'muted' }, it.name), it.asset ? h('span', { class: 'badge info' }, 'market') : '')),
+      list.replaceChildren(...items.map((it, i) => h('button', { type: 'button', role: 'option', id: `${uid}-${i}`, tabindex: -1, 'aria-selected': String(i === sel), on: { mousedown: e => { e.preventDefault(); pick(it); } } }, h('b', {}, it.ticker), ' ', h('span', { class: 'muted' }, it.name), it.asset ? h('span', { class: 'badge info' }, 'market') : '')),
         ...(note ? [h('div', { class: 'ac-note small muted', role: 'status' }, note)] : []));
-      list.hidden = !items.length && !note;
+      shown(items.length > 0 || !!note);
+      if (items[sel]) { input.setAttribute('aria-activedescendant', `${uid}-${sel}`); list.children[sel].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
     };
     // Only the newest search may fill the list: a slow answer to an earlier keystroke is dropped.
     const lookup = q => {
@@ -314,10 +383,10 @@
       if (e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); draw(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); draw(); e.preventDefault(); }
       else if (e.key === 'Enter') { e.preventDefault(); enter(); }
-      else if (e.key === 'Escape') { list.hidden = true; }
+      else if (e.key === 'Escape') { shown(false); }
     });
-    input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
-    return h('div', { class: 'search' }, input, list);
+    input.addEventListener('blur', () => setTimeout(() => shown(false), 150));
+    return h('div', { class: 'search' }, icon('search'), input, list);
   }
 
   // ---------- account: sign in with Google, keep saved data in the cloud ----------
@@ -352,17 +421,19 @@
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
     const cloud = j.data || {}, local = localData();
+    let changed = false;
     applying = true;
     try {
       for (const k of SYNC) {
         if (cloud[k] == null) continue;
         const v = mergeLocal && local[k] != null ? merge(cloud[k], local[k]) : cloud[k];
-        if (v !== localStorage.getItem(k)) _set.call(localStorage, k, v);
+        if (v !== localStorage.getItem(k)) { _set.call(localStorage, k, v); changed = true; }
       }
     } finally { applying = false; }
     const merged = localData();
     if (!j.updated || JSON.stringify(merged) !== JSON.stringify(cloud)) await post('data', { data: merged });
     account.status = 'Synced';
+    return changed;
   }
   function drawAcct() {
     const box = document.getElementById('acct');
@@ -377,7 +448,7 @@
     try { const r = await fetch('/api/account/config', { credentials: 'same-origin' }); account.cfg = await r.json(); account.email = account.cfg.email; } catch { account.cfg = null; }
     drawAcct();
     if (account.email && account.cfg.storage !== 'none') {
-      try { await pull(false); render(); } catch (e) { account.status = 'Sync failed: ' + e.message; }
+      try { if (await pull(false)) refresh(); } catch (e) { account.status = 'Sync failed: ' + e.message; }
       drawAcct();
     }
   }
@@ -404,15 +475,25 @@
 
   async function start() {
     try { const r = await fetch('/api/health'); const j = await r.json(); state.live = r.ok && j.ok === true; state.contactSet = j.contact_set; state.hosted = j.hosted; state.version = j.version; } catch { state.live = false; }
-    if (/^#[a-z]/.test(location.hash)) history.replaceState(null, '', '/' + location.hash.slice(1).split('-')[0]);  // old bookmarks
+    if (location.pathname === '/' && /^#[a-z]/.test(location.hash) && location.hash !== '#main') history.replaceState(null, '', '/' + location.hash.slice(1).split('-')[0]);  // old bookmarks
     buildNav();
     setTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
     document.getElementById('theme-btn')?.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
     const mb = document.getElementById('menu-btn');
-    mb?.addEventListener('click', e => { e.stopPropagation(); const open = document.body.classList.toggle('side-open'); mb.setAttribute('aria-expanded', String(open)); });
-    document.addEventListener('click', e => { if (document.body.classList.contains('side-open') && !e.target.closest('#side')) { document.body.classList.remove('side-open'); mb?.setAttribute('aria-expanded', 'false'); } });
+    mb?.addEventListener('click', e => { e.stopPropagation(); openMenu(true); });
+    document.getElementById('side-close')?.addEventListener('click', () => openMenu(false));
+    document.addEventListener('click', e => { if (!e.target.closest('#side')) openMenu(false); });
+    matchMedia('(min-width:1001px)').addEventListener('change', e => { if (e.matches) openMenu(false); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { hideTip(); openMenu(false); }
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input,select,textarea')) { e.preventDefault(); document.querySelector('#searchbox input')?.focus(); }
+    });
+    document.addEventListener('pointerdown', e => { if (!e.target.closest?.('.term')) hideTip(); if (e.target.closest?.('#main')) state.touched = true; });
+    document.addEventListener('keydown', e => { if (e.target.closest?.('#main') && e.target.id !== 'main') state.touched = true; });
+    document.addEventListener('scroll', hideTip, { capture: true, passive: true });
+    sizer();
     const ver = document.getElementById('side-ver'); if (ver) ver.textContent = state.version ? `Version ${state.version}` : '';
-    const sb = document.getElementById('searchbox'); if (sb) sb.append(searchBox());
+    const sb = document.getElementById('searchbox'); if (sb) sb.append(searchBox(null, { placeholder: 'Search stocks or crypto' }));
     document.addEventListener('click', e => {
       const a = e.target.closest('a[href]');
       if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
@@ -425,6 +506,6 @@
     initAccount();
   }
 
-  const ctx = { account, googleButton, signOut, h, fmt, api, load, starBtn, isStarred, stars, saveStars, lineChart, bars, table, tabs, offline, go, page, searchBox, get live() { return state.live; }, get hosted() { return state.hosted; } };
+  const ctx = { account, googleButton, signOut, h, fmt, api, load, starBtn, isStarred, stars, saveStars, lineChart, bars, table, tabs, subnav, icon, term, chartLabel, offline, go, page, searchBox, get live() { return state.live; }, get hosted() { return state.hosted; } };
   window.Tickerman = { section, start, ASSET_NAMES, ...ctx };
 })();
