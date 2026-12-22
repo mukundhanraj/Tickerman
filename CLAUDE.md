@@ -36,7 +36,7 @@ Muku's personal stock-research website (StockNest-style), on free tiers. Two Cla
 - `python3 tests/test_app.py --serve` (port 8765), then `node tests/browser_check.js` must print BROWSER OK.
 
 ## Env vars (Vercel)
-`GAINS_CONTACT_EMAIL` (required for SEC), `GAINS_PASSWORD`, `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, `KV_REST_API_URL`/`KV_REST_API_TOKEN`, `TICKERMAN_SECRET`. Optional free keys: `TIINGO_KEY`, `ALPHAVANTAGE_API_KEY`, `FINNHUB_API_KEY`, `FMP_API_KEY`, `FRED_API_KEY`.
+`GAINS_CONTACT_EMAIL` (required for SEC), `GAINS_PASSWORD`, `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, `KV_REST_API_URL`/`KV_REST_API_TOKEN`, `TICKERMAN_SECRET`. Optional free keys: `TIINGO_KEY`, `ALPHAVANTAGE_API_KEY`, `FINNHUB_API_KEY`, `SENTISENSE_API_KEY`, `FMP_API_KEY`, `FRED_API_KEY`.
 
 ## Data source quirks
 - SEC: a User-Agent with a contact is required. getcurrent `count` must be 10/20/40/80/100. 13F lists come from the browse-edgar getcompany atom.
@@ -45,7 +45,7 @@ Muku's personal stock-research website (StockNest-style), on free tiers. Two Cla
 - FRED CSV returns 403 on datacenter IPs; use `FRED_API_KEY`. The yield curve comes from the home.treasury.gov CSV.
 - BLS: use the per-release schedule pages (the .ics only covers the current year).
 - House PTRs: pypdf in the nightly. Executive 278-T: whitehouse.gov/disclosures (President/VP) and the OGE PAS Index JSON. Scanned PDFs are OCR'd (tesseract 300 dpi `--psm 4`), and names are matched to tickers in `officials.match`.
-- Analysts: FMP free returns 402. Alpha Vantage EARNINGS_ESTIMATES is free; OVERVIEW is premium. Ratings come from Finnhub. There is no free price-target source.
+- Analysts: FMP free returns 402. Alpha Vantage EARNINGS_ESTIMATES is free; OVERVIEW is premium. Ratings come from Finnhub. Price targets come from SentiSense (`SENTISENSE_API_KEY`, 1,000 calls a month, 404s count; keep its disclaimer on the page).
 - 13F people live in `data/superinvestors.json` (used by Funds & insiders and Smart money; `aka` = search aliases, `about` = note on the fund page, `closed` = note + left out of the nightly book). Some managers still file in thousands; `parse_info_table` detects it.
 - 13F: Microsoft/Meta/Apple/Oracle/Comcast file none. `data/private_stakes.json` is hand-checked (source, date and confidence on every entry).
 - No free sources: PIB (403, link instead), UPI category data (monthly CSVs in `data/upi_mcc/`), earnings transcripts (link to IR pages).
