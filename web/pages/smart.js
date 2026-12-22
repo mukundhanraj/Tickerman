@@ -1,6 +1,6 @@
 /* Smart money: Congress trades, famous investors, insider buying across the market. */
 (function () {
-  const { h, fmt, api, load, page, table } = Tickerman;
+  const { h, fmt, load, page, table, bars, starBtn } = Tickerman;
   const TABS = [['congress', 'Congress & President'], ['investors', 'Famous investors'], ['insiders', 'Insider buying']];
 
   function congress(root) {
@@ -24,15 +24,57 @@
     });
   }
 
-  function investors(root) {
+  const stockLink = r => r.ticker ? h('a', { href: `/stock/${encodeURIComponent(r.ticker)}`, title: r.ticker }, r.name) : h('span', { title: 'No stock page found' }, r.name);
+  const investorHref = i => `/smart/investors/${i.cik}`;
+
+  function investorView(root, cik) {
+    load(root, 'smart/investor', { cik }, d => {
+      const change = r => h('span', { class: r.action === 'New' || r.action === 'Added' ? 'good' : r.action === 'Reduced' ? 'bad' : 'muted' },
+        r.action === 'Added' || r.action === 'Reduced' ? fmt.signed(r.change_pct, 0, '%') : r.action || '—');
+      const moves = (title, rows, f) => h('div', {}, h('h3', {}, title), rows.length ? h('ul', { class: 'list' }, rows.map(r => h('li', {}, stockLink(r), h('span', { class: 'small' }, f(r))))) : h('p', { class: 'muted small' }, 'None'));
+      const cell = (label, value) => h('div', { class: 'cell' }, h('div', { class: 'lbl' }, label), h('div', { class: 'big' }, value));
+      return h('div', {},
+        h('div', { class: 'row' }, h('h2', { style: 'flex:1;border:0;margin:0' }, d.name === d.firm ? d.name : `${d.name}: ${d.firm}`),
+          starBtn({ id: `fund:${d.cik}`, type: 'Fund', title: `${d.name} (${d.firm})`, url: investorHref(d) })),
+        h('p', { class: 'small muted' }, `Holdings as of ${fmt.date(d.period)}. `, h('a', { href: d.url, target: '_blank', rel: 'noopener' }, '13F filings on SEC.gov'), '. ', d.note),
+        d.about ? h('p', { class: 'note' }, d.about) : null,
+        h('div', { class: 'grid' }, cell('US stocks reported', fmt.usd(d.total)), cell('Holdings', fmt.num(d.positions, 0)), cell('Top 10 share', fmt.pct(d.top10_pct))),
+        h('h2', {}, 'Biggest holdings'),
+        h('div', { class: 'cols' },
+          bars(d.holdings.slice(0, 15).map(r => ({ label: stockLink({ ...r, name: r.ticker || r.name }), value: r.pct, text: fmt.pct(r.pct, 2) }))),
+          h('div', {}, table([
+            { label: 'Holding', get: r => h('span', {}, stockLink(r), r.ticker ? h('b', {}, ` ${r.ticker}`) : '') },
+            { label: '% of portfolio', n: 1, get: r => fmt.pct(r.pct, 2) },
+            { label: 'Shares vs last quarter', n: 1, get: change },
+            { label: 'Value', n: 1, get: r => fmt.usd(r.value) }], d.holdings),
+          d.positions > d.holdings.length ? h('p', { class: 'small muted' }, `Showing the biggest ${d.holdings.length} of ${fmt.num(d.positions, 0)} holdings.`) : null)),
+        d.prev_period ? h('div', {}, h('h2', {}, `What changed since ${fmt.date(d.prev_period)}`),
+          h('div', { class: 'cols' },
+            moves('New positions', d.new, r => fmt.usd(r.value)),
+            moves('Added shares', d.added, change),
+            moves('Reduced shares', d.reduced, change),
+            moves(`Sold out completely${d.sold_count > d.sold.length ? ` (${d.sold.length} of ${fmt.num(d.sold_count, 0)})` : ''}`, d.sold, r => `had ${fmt.num(r.shares, 0)} shares`))) : null,
+        h('h2', {}, 'History'), Tickerman.fundHistory(d.cik));
+    });
+  }
+
+  function investors(root, cik) {
     load(root, 'smart/investors', {}, d => {
       if (!d.ready) return h('div', {}, h('p', { class: 'note' }, `Reading about ${d.list.length} famous investors' 13F filings in the background${d.progress ? ` (${d.progress})` : ''}. Come back in a few minutes.`),
         h('ul', {}, d.list.map(i => h('li', {}, `${i.name} (${i.firm})`))));
-      return h('div', {}, h('p', { class: 'small muted' }, `Latest 13F filings of ${d.investors.length} well-known investors. Each stock page shows which of them hold it and what they did last quarter.`),
-        h('div', { class: 'grid' }, d.investors.map(i => h('div', { class: 'cell' },
-          h('div', { class: 'lbl' }, i.name), h('div', { class: 'small muted' }, `${i.firm} · ${fmt.usd(i.total)} in ${i.positions} stocks · ${fmt.date(i.period)}`),
-          h('ol', { class: 'small' }, i.top.slice(0, 6).map(t => h('li', {}, `${t.name} `, h('span', { class: 'muted' }, fmt.pct(t.pct, 1))))),
-          h('a', { class: 'small', href: `/funds` }, 'Full 13F in Funds & insiders')))));
+      const picks = h('div', { class: 'picks' }, h('a', { class: 'btn sm' + (cik ? '' : ' on'), href: '/smart/investors' }, 'All'),
+        d.investors.map(i => h('a', { class: 'btn sm' + (i.cik === cik ? ' on' : ''), href: investorHref(i), title: i.firm, 'aria-current': i.cik === cik ? 'true' : null }, i.name)));
+      const out = h('div', {}, h('p', { class: 'small muted' }, `Latest 13F filings of ${d.investors.length} well-known investors. Pick one to see everything they hold. Each stock page shows which of them hold it and what they did last quarter.`), picks);
+      if (cik) {
+        investorView(out, cik);
+        requestAnimationFrame(() => { const on = picks.querySelector('.on'); if (on) picks.scrollLeft = on.offsetLeft - picks.offsetLeft - 12; });
+        return out;
+      }
+      out.append(h('div', { class: 'grid' }, d.investors.map(i => h('div', { class: 'cell pick', on: { click: e => { if (!e.target.closest('a') && !String(getSelection())) Tickerman.go(investorHref(i)); } } },
+        h('div', { class: 'lbl' }, h('a', { href: investorHref(i) }, i.name)), h('div', { class: 'small muted' }, `${i.firm} · ${fmt.usd(i.total)} in ${i.positions} stocks · ${fmt.date(i.period)}`),
+        h('ol', { class: 'small' }, i.top.slice(0, 6).map(t => h('li', {}, stockLink(t), ' ', h('span', { class: 'muted' }, fmt.pct(t.pct, 1))))),
+        h('div', { class: 'small' }, h('a', { href: investorHref(i) }, 'See all holdings ›'))))));
+      return out;
     });
   }
 
@@ -45,13 +87,13 @@
   }
 
   page({
-    path: '/smart/:tab?', nav: 'smart', title: 'Smart money',
+    path: '/smart/:tab?/:id?', nav: 'smart', title: 'Smart money',
     render(root, p) {
       const tab = TABS.some(([id]) => id === p.tab) ? p.tab : 'congress';
       const body = h('div');
       root.append(h('h1', {}, 'Smart money'),
         h('nav', { class: 'subnav' }, TABS.map(([id, l]) => h('a', { href: `/smart/${id}`, 'aria-current': id === tab ? 'page' : null }, l))), body);
-      ({ congress, investors, insiders })[tab](body);
+      ({ congress, investors, insiders })[tab](body, p.id);
     },
   });
 })();

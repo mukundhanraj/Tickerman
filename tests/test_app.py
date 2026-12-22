@@ -51,7 +51,7 @@ CALLS = [
     ("stock/financials", {"ticker": "AAPL"}), ("stock/overview", {"ticker": "AAPL"}), ("stock/events", {"ticker": "AAPL"}),
     ("stock/event-text", {"url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/8k.htm"}),
     ("stock/shorts", {"ticker": "AAPL"}), ("stock/stakes", {"ticker": "AAPL"}), ("stock/investors", {"ticker": "AAPL"}),
-    ("smart/investors", {}), ("politicians/recent", {"limit": "5"}), ("stock/politicians", {"ticker": "AAPL", "scan": "5"}),
+    ("smart/investors", {}), ("smart/investor", {"cik": "0000102909"}), ("politicians/recent", {"limit": "5"}), ("stock/politicians", {"ticker": "AAPL", "scan": "5"}),
     ("market/status", {}), ("screener/table", {}), ("calendar/earnings", {"week": "2026-12-14"}),
     ("portfolio/analysis", {"holdings": "AAPL:10,MSFT:5,BADTICKER:1"}), ("supply/chain", {"ticker": "AAPL"}),
     ("supply/momentum", {"tickers": "MSFT,NVDA"}),
@@ -214,6 +214,7 @@ def check_stakes():
     assert top["SPACE EXPLORATION TECHN CORP"] == "SPCX" and top["CME GROUP INC"] == "CME" and top["PLANET LABS PBC"] == "PL", top
     held = {h["name"]: h["ticker"] for h in app.ROUTES["stakes/investor"]["fn"](id="SoftBank")["holdings"]}
     assert held["PACIFIC BIOSCIENCES CALIF IN"] == "PACB" and held["ESS TECH IN"] == "", held
+    check_famous_investor()
     from sources import cusips
     real, cusips.load = cusips.load, lambda: {"111111111": "OLD"}
     try:  # by CUSIP, else an earlier answer, else the same full name; never a near-miss
@@ -222,6 +223,18 @@ def check_stakes():
     finally:
         cusips.load = real
     assert got == {"037833100": "AAPL", "111111111": "OLD", "222222222": "NVDA"}, got
+
+
+def check_famous_investor():
+    card = app.ROUTES["smart/investors"]["fn"]()["investors"][0]
+    d = app.ROUTES["smart/investor"]["fn"](cik=card["cik"])
+    from sources import cusips
+    known = cusips.load()
+    assert card["top"][0]["name"] == "APPLE INC" and card["top"][0]["ticker"] == known.get("037833100", ""), card
+    assert d["positions"] == 5 and abs(sum(h["pct"] for h in d["holdings"]) - 100) < 0.01, d
+    act = {h["name"]: h["action"] for h in d["holdings"]}
+    assert act["NEWCO INC"] == "New" and act["NVIDIA CORPORATION"] == "Reduced", act
+    assert [s["name"] for s in d["sold"]] == ["OLDCO INC"] and [n["name"] for n in d["new"]] == ["NEWCO INC"], d
 
 
 def check_officials():

@@ -53,7 +53,9 @@ Muku's personal stock-research website (StockNest-style), on free tiers. Two Cla
 ## Status
 Done: v2.0–v2.7 (stock pages/score/DCF/compare/screener, rename + UI, portfolio risk, Google sync, Congress + executive trades, supply chain, markets/quant/analysts/news/economy calendar, crypto, "Who owns what" + IPO watch); Dec 22: Funds & insiders lists and finds famous investors by name.
 
-Holdings on "Who owns what" link to stock pages: `sources/cusips.py` maps CUSIP to ticker from the SEC fails-to-deliver files, nightly into `data/cusip_tickers.json`. Don't link holdings with `officials.match`: it is loose (built for OCR) and picks wrong companies.
+Smart money > Famous investors: pick a person for a detailed view at `/smart/investors/:cik` (route `smart/investor`, read from the nightly book, no live SEC call except the History button).
+
+Holdings on "Who owns what" and Famous investors link to stock pages: `sources/cusips.py` maps CUSIP to ticker from the SEC fails-to-deliver files, nightly into `data/cusip_tickers.json` (`tools/build_market.py cusips`). ETFs and delisted companies have no ticker there and stay plain text. Don't link holdings with `officials.match`: it is loose (built for OCR) and picks wrong companies.
 
 In progress: nothing claimed.
 

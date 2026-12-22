@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta
 import config
 from core.http import fetch, get_json, get_text
 from core.registry import route
+from sources import cusips
 from sources.sec_13f import PEOPLE as INVESTORS, _strip_ns, filings_13f, holdings_for, sec_name_search
 from sources.sec_edgar import SEC, cik10, resolve, submissions
 
@@ -190,13 +191,41 @@ def investors():
     d = book()
     if not d:
         return {"ready": False, "building": _book["building"], "progress": _book["progress"], "list": INVESTORS}
-    out = []
+    out, tickers = [], cusips.load()
     for inv in d["investors"]:
-        top = sorted(inv["holdings"].values(), key=lambda h: -h[2])[:10]
+        top = sorted(inv["holdings"].items(), key=lambda h: -h[1][2])[:10]
         out.append({"name": inv["name"], "firm": inv["firm"], "cik": inv["cik"], "period": inv["period"],
                     "total": inv["total"], "positions": len(inv["holdings"]),
-                    "top": [{"name": t[0], "pct": t[3]} for t in top]})
+                    "top": [{"name": t[0], "pct": t[3], "ticker": tickers.get(c, "")} for c, t in top]})
     return {"ready": True, "built": d["built"], "investors": out}
+
+
+@route("smart/investor", "One famous investor's latest 13F: holdings, % of portfolio, and what changed since the quarter before")
+def investor(cik, top="300"):
+    inv = next((i for i in (book() or {"investors": []})["investors"] if i["cik"] == cik10(cik)), None)
+    if not inv:
+        raise ValueError("This investor is not in the famous-investor list")
+    tickers, rows = cusips.load(), []
+    for cusip, (name, shares, value, pct, before) in inv["holdings"].items():
+        change = (shares - before) / before * 100 if before else None
+        action = ("" if not inv["prev_period"] else "New" if not before else "Added" if change > 0.5 else
+                  "Reduced" if change < -0.5 else "Same")
+        rows.append({"name": name, "ticker": tickers.get(cusip, ""), "shares": shares, "value": value, "pct": pct,
+                     "action": action, "change_pct": change})
+    rows.sort(key=lambda r: -r["value"])
+    sold = [{"name": h[0], "ticker": tickers.get(c, ""), "shares": h[4]} for c, h in inv["sold"].items()]
+    who = next((p for p in INVESTORS if p["name"] == inv["name"]), {})
+
+    def moved(action):
+        return [r for r in rows if r["action"] == action][:10]
+    return {"name": inv["name"], "firm": inv["firm"], "cik": inv["cik"], "about": who.get("about", ""),
+            "period": inv["period"], "prev_period": inv["prev_period"], "total": inv["total"], "positions": len(rows),
+            "top10_pct": sum(r["pct"] for r in rows[:10]), "holdings": rows[:int(top)],
+            "new": moved("New"), "added": moved("Added"), "reduced": moved("Reduced"),
+            "sold": sold[:10], "sold_count": len(sold),
+            "url": f"{SEC}/cgi-bin/browse-edgar?action=getcompany&CIK={inv['cik']}&type=13F-HR",
+            "note": "13F lists US-listed stocks only (no bonds, cash, private or foreign holdings), and is filed up to "
+                    "45 days after quarter end."}
 
 
 @route("stock/investors", "What the famous investors did with one stock last quarter, with a verdict")
