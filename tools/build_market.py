@@ -16,7 +16,7 @@ load_sources()
 from sources import market, smartmoney  # noqa: E402
 
 t0 = time.time()
-only = sys.argv[1:] or ["market", "investors", "politicians", "stakes"]
+only = sys.argv[1:] or ["market", "investors", "politicians", "stakes", "cusips"]
 if "market" in only:
     t = market.build_table(lambda s: print("market:", s, flush=True))
     (ROOT / "data" / "market.json").write_text(json.dumps(t, separators=(",", ":")), encoding="utf-8")
@@ -39,9 +39,6 @@ if "stakes" in only:
         sb = stakes.build_book(lambda s: print("stakes:", s, flush=True))
         (ROOT / "data" / "stakes_book.json").write_text(json.dumps(sb, separators=(",", ":")), encoding="utf-8")
         print(f"stakes_book.json: {len(sb['investors'])} companies and VC firms")
-        from sources import cusips
-        ct = cusips.build({c: h[0] for i in sb["investors"] for c, h in i["holdings"].items()})
-        cusips.FILE.write_text(json.dumps(ct, separators=(",", ":")), encoding="utf-8")
     except Exception as exc:
         print("stakes book failed:", exc)
     try:
@@ -50,3 +47,14 @@ if "stakes" in only:
         print(f"vc_portfolios.json: {len(vc['firms'])} firms")
     except Exception as exc:
         print("vc portfolios failed:", exc)
+if "cusips" in only:
+    from sources import cusips
+    try:
+        names = {}
+        for f in ("superinvestors_book.json", "stakes_book.json"):
+            for i in json.loads((ROOT / "data" / f).read_text(encoding="utf-8"))["investors"]:
+                names.update({c: h[0] for part in ("holdings", "sold") for c, h in i.get(part, {}).items()})
+        ct = cusips.build(names)
+        cusips.FILE.write_text(json.dumps(ct, separators=(",", ":")), encoding="utf-8")
+    except Exception as exc:
+        print("cusips failed:", exc)

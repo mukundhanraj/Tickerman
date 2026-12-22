@@ -6,22 +6,28 @@
     return h('div', {}, h('h3', {}, title), rows.length ? h('ul', { class: 'list' }, rows.slice(0, 10).map(r => h('li', {}, h('span', {}, r.name), h('span', { class: 'small' }, f(r))))) : h('p', { class: 'muted small' }, 'None'));
   }
 
+  function fundHistory(cik) {
+    const hist = h('div');
+    const histBtn = h('button', { class: 'btn sm', type: 'button' }, 'Load 2 years of history (downloads 8 filings, slow the first time)');
+    hist.append(histBtn);
+    histBtn.addEventListener('click', () => { histBtn.remove(); load(hist, 'funds/history', { cik, quarters: '8' }, x => {
+      const names = [...new Set(x.points.flatMap(p => p.top.slice(0, 6).map(t => t.name)))].slice(0, 10);
+      return h('div', {},
+        h('div', { class: 'lbl' }, 'Reported 13F value by quarter'),
+        lineChart(x.points.map(p => ({ x: p.period, y: p.total_value })), { format: fmt.usd, label: 'Portfolio value by quarter' }),
+        h('div', { class: 'lbl', style: 'margin-top:12px' }, 'Biggest positions over time (% of portfolio)'),
+        table([{ label: 'Company', get: n => n }, ...x.points.map(p => ({ label: p.period.slice(0, 7), n: 1, get: n => { const t = p.top.find(t => t.name === n); return t ? fmt.pct(t.pct) : '·'; } }))], names));
+    }); });
+    return hist;
+  }
+  Tickerman.fundHistory = fundHistory;   // also used by Smart money > Famous investors
+
   function fundView(box, fund) {
     box.replaceChildren();
     box.style.cssText = 'min-height:80vh;scroll-margin-top:70px';   // the list above is long: bring the fund into view
     box.scrollIntoView({ block: 'start' });
     load(box, 'funds/holdings', { cik: fund.ciks ? fund.ciks[0] : fund.cik }, d => {
-      const hist = h('div');
-      const histBtn = h('button', { class: 'btn sm', type: 'button' }, 'Load 2 years of history (downloads 8 filings, slow the first time)');
-      hist.append(histBtn);
-      histBtn.addEventListener('click', () => { histBtn.remove(); load(hist, 'funds/history', { cik: d.cik, quarters: '8' }, x => {
-        const names = [...new Set(x.points.flatMap(p => p.top.slice(0, 6).map(t => t.name)))].slice(0, 10);
-        return h('div', {},
-          h('div', { class: 'lbl' }, 'Reported 13F value by quarter'),
-          lineChart(x.points.map(p => ({ x: p.period, y: p.total_value })), { format: fmt.usd, label: 'Portfolio value by quarter' }),
-          h('div', { class: 'lbl', style: 'margin-top:12px' }, 'Biggest positions over time (% of portfolio)'),
-          table([{ label: 'Company', get: n => n }, ...x.points.map(p => ({ label: p.period.slice(0, 7), n: 1, get: n => { const t = p.top.find(t => t.name === n); return t ? fmt.pct(t.pct) : '·'; } }))], names));
-      }); });
+      const hist = fundHistory(d.cik);
       const c = d.changes;
       return h('div', {},
         h('div', { class: 'row' }, h('h2', { style: 'flex:1;border:0;margin:0' }, d.name),

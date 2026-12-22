@@ -108,6 +108,14 @@ const { chromium } = require('playwright');
   if (!(await page.innerText('main')).includes('CPI inflation')) errors.push('economic calendar missing CPI');
   await visit('/calendar?week=2026-12-14', 'calendar', 2500);
   for (const tab of ['congress', 'investors', 'insiders']) await visit(`/smart/${tab}`, `smart-${tab}`, 3000);
+  await page.goto(B + '/smart/investors'); await page.waitForTimeout(1500);
+  await page.click('.cell.pick .muted >> nth=0'); await page.waitForTimeout(1500);
+  if (!page.url().endsWith('/smart/investors/0000102909')) errors.push('investor card opened ' + page.url());
+  if (!(await page.innerText('main')).includes('OLDCO INC')) errors.push('investor view missing sold-out positions');
+  await page.click("button:has-text('Load 2 years')"); await page.waitForTimeout(1500);
+  await visit('/smart/investors/0000102909', 'smart-investor', 2000);
+  await page.click('.bars a:text-is("AAPL")'); await page.waitForTimeout(1500);
+  if (!page.url().endsWith('/stock/AAPL')) errors.push('investor holding opened ' + page.url());
   await visit('/portfolio?add=AAPL', 'portfolio', 1500, async () => {
     await page.fill('input[aria-label=Shares]', '10'); await page.fill("input[aria-label='Cost per share']", '150');
     await page.click("button:text-is('Add')"); await page.waitForTimeout(2500);
@@ -124,7 +132,7 @@ const { chromium } = require('playwright');
   await page.goto(B + '/#countries'); await page.waitForTimeout(1500);
   if (!page.url().endsWith('/countries')) errors.push('old #countries bookmark did not redirect: ' + page.url());
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const p of ['/', '/stock/AAPL', '/stock/AAPL/score', '/stock/AAPL/financials', '/stock/AAPL/dcf', '/screener', '/calendar?week=2026-12-14', '/portfolio', '/countries']) {
+  for (const p of ['/', '/stock/AAPL', '/stock/AAPL/score', '/stock/AAPL/financials', '/stock/AAPL/dcf', '/screener', '/calendar?week=2026-12-14', '/portfolio', '/countries', '/smart/investors', '/smart/investors/0000102909']) {
     await page.goto(B + p); await page.waitForTimeout(2800);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (wide > 2) errors.push(`${p} is ${wide}px wider than a phone`);
