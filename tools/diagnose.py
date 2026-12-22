@@ -1,15 +1,13 @@
-"""Diagnose: live check of the analyst route (Finnhub + Alpha Vantage). Safe to rewrite."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core import registry  # noqa: E402
-
-print("FINNHUB_API_KEY set:", bool(os.environ.get("FINNHUB_API_KEY")))
-print("ALPHAVANTAGE_API_KEY set:", bool(os.environ.get("ALPHAVANTAGE_API_KEY")))
+from core import registry
 registry.load_sources()
-for t in ("LLY", "AAPL"):
-    try:
-        out = registry.ROUTES["stock/analyst"]["fn"](ticker=t)
-        txt = json.dumps(out, default=str)
-        print(t, txt[:1500])
-    except Exception as exc:
-        print(t, "ERROR", str(exc)[:300])
+from sources import cusips, financials
+b = json.load(open("data/stakes_book.json", encoding="utf-8"))
+names = {c: h[0] for i in b["investors"] for c, h in i["holdings"].items()}
+m = cusips.build(names)
+print("MAP", json.dumps(m, separators=(",", ":")))
+for c, n in names.items(): print("ROW", c, n, "->", m.get(c))
+for t in sorted(set(m.values())):
+    try: f = financials.load(t); print("PAGE", t, f.get("name"), len(f.get("annual") or []))
+    except Exception as e: print("PAGE", t, "ERROR", str(e)[:150])

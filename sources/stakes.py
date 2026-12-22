@@ -19,6 +19,7 @@ import urllib.robotparser
 import config
 from core.http import fetch
 from core.registry import route
+from sources import cusips
 
 INVESTORS = json.loads((config.DATA_DIR / "stake_investors.json").read_text(encoding="utf-8"))
 PRIVATE = config.DATA_DIR / "private_stakes.json"
@@ -168,12 +169,13 @@ def overview():
     book = _load(BOOK, {"investors": []})
     priv = _load(PRIVATE, {"stakes": []})
     vc = _load(VC_FILE, {"firms": []})
+    tickers = cusips.load()
     rows = []
     for inv in book["investors"]:
-        top = sorted(inv["holdings"].values(), key=lambda h: -h[2])[:6]
+        top = sorted(inv["holdings"].items(), key=lambda h: -h[1][2])[:6]
         rows.append({"id": inv["firm"], "name": inv["name"], "firm": inv["firm"], "kind": inv.get("kind", ""),
                      "ticker": inv.get("ticker", ""), "period": inv["period"], "total": inv["total"],
-                     "positions": len(inv["holdings"]), "top": [{"name": t[0], "pct": t[3]} for t in top],
+                     "positions": len(inv["holdings"]), "top": [{"name": t[0], "pct": t[3], "ticker": tickers.get(c, "")} for c, t in top],
                      "private": [s for s in priv["stakes"] if s["investor"] == inv["name"]]})
     listed = {r["name"] for r in rows}
     for name in dict.fromkeys(s["investor"] for s in priv["stakes"]):
@@ -199,11 +201,11 @@ def investor(id):
     name = inv["name"] if inv else id
     if not inv and not firm_vc and not any(s["investor"] == name for s in priv["stakes"]):
         raise ValueError(f"Unknown investor: {id}")
-    holdings = []
+    holdings, tickers = [], cusips.load()
     if inv:
         for cusip, (hname, shares, value, pct, prev) in inv["holdings"].items():
             change = None if not prev else (shares - prev) / prev * 100
-            holdings.append({"name": hname, "shares": shares, "value": value, "pct": pct,
+            holdings.append({"name": hname, "ticker": tickers.get(cusip, ""), "shares": shares, "value": value, "pct": pct,
                              "action": "New" if not prev else "Added" if change and change > 0.5 else
                              "Reduced" if change and change < -0.5 else "Same", "change_pct": change})
         holdings.sort(key=lambda h: -h["value"])
