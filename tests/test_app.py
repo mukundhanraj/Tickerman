@@ -181,7 +181,12 @@ def check_v2():
     assert ov["multiples"]["pe"] and ov["multiples"]["market_cap"], "multiples need a price"
     assert sum(1 for b in ov["bands"] if b["enough"]) >= 5, ov["bands"]
     assert ov["score"]["overall"] is not None and "same industry" in ov["score"]["peers"], ov["score"]["peers"]
-    assert ov["next_earnings"] == "2026-12-18", ov["next_earnings"]
+    from datetime import date, timedelta
+    due = date(2026, 12, 19)   # a year after the last one, then a quarter later once it has passed
+    while due < date.today() - timedelta(days=3):
+        due += timedelta(days=91)
+    due -= timedelta(days=1)   # all of these are Saturdays: moved to Friday
+    assert ov["next_earnings"] == due.isoformat(), ov["next_earnings"]
     sh = app.ROUTES["stock/shorts"]["fn"](ticker="AAPL")
     assert sh["latest"]["label"] and len(sh["fails"]) == 11, sh.get("errors")
     st = app.ROUTES["stock/stakes"]["fn"](ticker="AAPL")
@@ -191,7 +196,7 @@ def check_v2():
     assert len(pol["rows"]) == 2 and pol["verdict"]["buys"] == 1, pol
     inv = app.ROUTES["stock/investors"]["fn"](ticker="AAPL")
     assert inv["ready"] and inv["held_by"] == 1, inv
-    cal = app.ROUTES["calendar/earnings"]["fn"](week="2026-12-14")
+    cal = app.ROUTES["calendar/earnings"]["fn"](week=(due - timedelta(days=4)).isoformat())
     assert sum(len(v) for v in cal["days"].values()) >= 1, cal
     scr = app.ROUTES["screener/table"]["fn"]()
     assert scr["ready"] and len(scr["rows"]) == 23 and any(r["score"] for r in scr["rows"]), "screener"
