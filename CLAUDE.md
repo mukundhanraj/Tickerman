@@ -40,6 +40,7 @@ Muku's personal stock-research website (StockNest-style), on free tiers. Two Cla
 
 ## Data source quirks
 - SEC: a User-Agent with a contact is required. getcurrent `count` must be 10/20/40/80/100. 13F lists come from the browse-edgar getcompany atom.
+- SEC frames return the value from the newest filing, which can be a proxy statement with net income in the wrong scale. `market._repair` re-reads those from the 10-K. Screener market caps use the share count on the latest 10-Q/10-K cover (`market.share_count`). Known gap: foreign companies whose US certificate (ADR) stands for several shares (BABA, PDD, ONC) show caps that are too high.
 - Yahoo chart: use `period1=0&period2=<tomorrow>&interval=1d` (`range=max` gives monthly bars). Price fallback order: Yahoo, Stooq, Tiingo.
 - FINRA short interest: no `sortFields` unless `settlementDate` is filtered; sort locally.
 - FRED CSV returns 403 on datacenter IPs; use `FRED_API_KEY`. The yield curve comes from the home.treasury.gov CSV.
