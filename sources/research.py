@@ -9,6 +9,7 @@ JOLTS) from the BLS calendar file, and every major US release (GDP, PCE, retail 
 import html
 import re
 import xml.etree.ElementTree as ET
+from urllib.parse import quote
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
@@ -108,9 +109,9 @@ def _fmp(path, **params):
 @route("stock/analyst", "Analyst price targets, ratings and forward EPS (needs a free FMP or Finnhub key)")
 def stock_analyst(ticker):
     t = ticker.upper().strip()
-    out = {"ticker": t, "keys": {"alphavantage": bool(config.ALPHAVANTAGE_KEY), "fmp": bool(config.FMP_KEY), "finnhub": bool(config.FINNHUB_KEY)},
+    out = {"ticker": t, "keys": {"alphavantage": bool(config.ALPHAVANTAGE_KEY), "fmp": bool(config.FMP_KEY), "finnhub": bool(config.FINNHUB_KEY), "sentisense": bool(config.SENTISENSE_KEY)},
            "errors": [], "sources": []}
-    if not (config.ALPHAVANTAGE_KEY or config.FMP_KEY or config.FINNHUB_KEY):
+    if not (config.ALPHAVANTAGE_KEY or config.FMP_KEY or config.FINNHUB_KEY or config.SENTISENSE_KEY):
         out["setup"] = ("Analyst data needs a free key. The best free one is Alpha Vantage (ALPHAVANTAGE_API_KEY): price targets, "
                         "ratings, forward P/E and EPS estimates for any US stock. Finnhub (FINNHUB_API_KEY) adds the rating trend. "
                         "Add them in Vercel → Settings → Environment Variables and redeploy.")
@@ -160,6 +161,8 @@ def stock_analyst(ticker):
             pass
         except Exception as exc:
             out["errors"].append(f"Estimates: {str(exc)[:120]}")
+    if config.SENTISENSE_KEY and not out.get("target"):
+        _sentisense(t, price, out)
     if config.FINNHUB_KEY:
         try:
             rec, _ = get_json("https://finnhub.io/api/v1/stock/recommendation", ttl="daily",
@@ -181,6 +184,28 @@ def stock_analyst(ticker):
     if r:
         r["score"] = _rating_score(r)
     return out
+
+
+def _sentisense(t, price, out):
+    """SentiSense free key: average, low and high price target. Every call counts toward 1,000 a month, misses included.
+    Its terms ask for the disclaimer the page shows, and don't clearly allow longer caching, so answers are kept 10 minutes."""
+    try:
+        data, _ = get_json(f"https://app.sentisense.ai/api/v1/analyst/{quote(t, safe='')}/consensus", ttl="live",
+                           headers={"X-SentiSense-API-Key": config.SENTISENSE_KEY})
+        d = (data or {}).get("data") or {}
+        mean = _num(d.get("targetMean"))
+        if mean:
+            out["target"] = {"targetConsensus": mean, "targetLow": _num(d.get("targetLow")), "targetHigh": _num(d.get("targetHigh")),
+                             "targetMedian": _num(d.get("targetMedian")), "upside": (mean / price - 1) * 100 if price else None,
+                             "analysts": int(_num(d.get("numberOfAnalysts")) or 0) or None, "as_of": (d.get("updatedAt") or "")[:10]}
+            out["sources"].append("SentiSense")
+    except Exception as exc:
+        msg = str(exc)
+        if "404" in msg:
+            return  # no analyst record for this stock: the page says so
+        out["errors"].append("Price targets (SentiSense): " + ("the key was refused, check SENTISENSE_API_KEY" if "401" in msg or "403" in msg else
+                                                               "the free monthly limit is used up" if "429" in msg else msg[:120]))
+        out["target_failed"] = True
 
 
 def _num(v):
