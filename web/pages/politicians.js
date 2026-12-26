@@ -3,7 +3,7 @@
   const { h, fmt, api, page, table, tabs, barChart } = Tickerman;
   // a stock link, or the security's name when the report gave no ticker (bonds, private funds, unmatched names)
   const sym = x => x.ticker ? h('a', { href: `/stock/${encodeURIComponent(x.ticker)}`, title: x.asset || '' }, h('b', {}, x.ticker)) : h('span', { class: 'small', title: x.asset || '' }, (x.asset || '?').slice(0, 34));
-  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, title, more || ''), ...kids);
+  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, title, more || ''), ...kids);
   const k = v => v == null ? '—' : fmt.usd(v);
   const range = (lo, hi) => lo == null ? '—' : hi && hi !== lo ? `${k(lo)}–${k(hi)}` : k(lo);
   const typeCls = t => t === 'Buy' ? 'good' : String(t).startsWith('Sell') ? 'bad' : '';
@@ -36,7 +36,7 @@
       };
       input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { st.q = input.value.trim(); draw(); }, 250); });
       root.append(h('h1', {}, 'Politicians'), h('p', { class: 'lede' }, 'Everyone with publicly reported stock trades. Click a name for their portfolio.'),
-        h('div', { class: 'row' }, h('div', { class: 'search' }, input),
+        h('div', { class: 'row' }, h('div', { class: 'search' }, Tickerman.icon('search'), input),
           tabs([{ id: 'recent', label: 'Most recent' }, { id: 'trades', label: 'Most trades' }, { id: 'volume', label: 'Biggest volume' }, { id: 'name', label: 'A–Z' }], v => { if (v !== st.sort) { st.sort = v; draw(); } }, st.sort)),
         body);
       draw();
@@ -79,7 +79,7 @@
             { label: 'Traded', get: t => fmt.date(t.traded) }, { label: 'Published', get: t => fmt.date(t.filed) },
             { label: 'Size', n: 1, get: t => t.amount }, { label: '', get: t => h('a', { href: t.url }, 'Report') }],
             d.trades.filter(t => kind === 'all' || (kind === 'buy' ? t.type === 'Buy' : t.type.startsWith('Sell'))).slice(0, 400)));
-          tabBody.replaceChildren(panel(`All trades (${d.trades.length})`, '', tabs([{ id: 'all', label: '⇄ Trades' }, { id: 'buy', label: '↗ Buys' }, { id: 'sell', label: '↘ Sells' }], v => { kind = v; draw(); }, 'all'), list));
+          tabBody.replaceChildren(panel(`All trades (${d.trades.length})`, '', tabs([{ id: 'all', label: 'All trades' }, { id: 'buy', label: 'Buys' }, { id: 'sell', label: 'Sells' }], v => { kind = v; draw(); }, 'all'), list));
         };
         const activity = () => tabBody.replaceChildren(panel('Monthly activity', h('span', { class: 'small muted' }, 'middle of reported ranges'),
           barChart(d.months.map(m => ({ x: m.month, y: m.buy })), { label: 'Buys per month', height: 150, color: 'var(--good)' }),

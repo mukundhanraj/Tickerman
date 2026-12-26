@@ -27,6 +27,9 @@
     const kind = (F[k] || [])[1];
     return kind === '%' ? fmt.pct(v, 1) : kind === 'x' ? fmt.num(v, 1) + '×' : kind === '$' ? fmt.usd(v) : kind === 'p' ? '$' + fmt.num(v, 2) : kind === 'd' ? fmt.date(v) : kind === 's' ? fmt.num(v, 1) : String(v);
   };
+  // "1.5B", "$500m" and "2,000,000" all work in money filters
+  const readMoney = s => { const m = /^\$?([\d.,]+)\s*(k|m|b|t|thousand|million|billion|trillion)?$/i.exec(s.trim()); return m ? parseFloat(m[1].replace(/,/g, '')) * ({ k: 1e3, m: 1e6, b: 1e9, t: 1e12 }[(m[2] || ' ')[0].toLowerCase()] || 1) : NaN; };
+  const showMoney = v => { if (v == null) return ''; for (const [n, u] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) if (Math.abs(v) >= n) return +(v / n).toFixed(3) + u; return String(v); };
   const saved = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch { return {}; } };
   const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { } };
 
@@ -59,15 +62,20 @@
     const drawFilters = () => {
       filtersBox.replaceChildren(...st.filters.map((f, i) => {
         const sel = h('select', { 'aria-label': 'Metric' }, numFields.map(k => h('option', { value: k, selected: k === f[0] }, F[k][0])));
-        const mn = h('input', { type: 'number', step: 'any', placeholder: 'min', value: f[1] ?? '', 'aria-label': 'Minimum' });
-        const mx = h('input', { type: 'number', step: 'any', placeholder: 'max', value: f[2] ?? '', 'aria-label': 'Maximum' });
-        sel.addEventListener('change', () => { f[0] = sel.value; run(); });
-        mn.addEventListener('input', () => { f[1] = mn.value === '' ? null : +mn.value; run(); });
-        mx.addEventListener('input', () => { f[2] = mx.value === '' ? null : +mx.value; run(); });
-        return h('div', { class: 'frow' }, sel, mn, mx, h('button', { class: 'btn sm', type: 'button', 'aria-label': 'Remove filter', on: { click: () => { st.filters.splice(i, 1); drawFilters(); run(); } } }, '✕'));
+        const cash = F[f[0]][1] === '$', name = F[f[0]][0];
+        const msg = h('p', { class: 'form-err', role: 'status', id: `ferr${i}` });
+        const box = (at, hint, label) => {
+          const el = cash ? h('input', { type: 'text', placeholder: `${hint}, e.g. 1B`, value: showMoney(f[at]), 'aria-label': `${label} ${name}` })
+            : h('input', { type: 'number', step: 'any', placeholder: hint, value: f[at] ?? '', 'aria-label': `${label} ${name}` });
+          el.addEventListener('input', () => { const v = el.value.trim() === '' ? null : cash ? readMoney(el.value) : +el.value; const bad = v !== null && isNaN(v); el.setAttribute('aria-invalid', String(bad)); el.setAttribute('aria-describedby', msg.id); msg.textContent = bad ? 'Not applied yet. Write a number such as 500M or 2B.' : ''; if (!bad) { f[at] = v; run(); } });
+          return el;
+        };
+        const mn = box(1, 'min', 'Minimum'), mx = box(2, 'max', 'Maximum');
+        sel.addEventListener('change', () => { if (F[sel.value][1] !== F[f[0]][1]) f[1] = f[2] = null; f[0] = sel.value; drawFilters(); run(); filtersBox.querySelectorAll('select')[i]?.focus(); });
+        return h('div', { class: 'frow' }, sel, mn, mx, h('button', { class: 'btn sm', type: 'button', 'aria-label': `Remove the ${name} filter`, on: { click: () => { st.filters.splice(i, 1); drawFilters(); run(); (filtersBox.querySelectorAll('.frow button')[Math.min(i, st.filters.length - 1)] || filtersBox.querySelector('.row button')).focus(); } } }, 'Remove'), msg);
       }), h('div', { class: 'row' },
-        h('button', { class: 'btn sm', type: 'button', on: { click: () => { st.filters.push(['pe', null, null]); drawFilters(); } } }, '+ Add filter'),
-        h('span', { class: 'small muted' }, 'Presets:'),
+        h('button', { class: 'btn sm', type: 'button', on: { click: () => { st.filters.push(['pe', null, null]); drawFilters(); [...filtersBox.querySelectorAll('select')].pop().focus(); } } }, '+ Add filter'),
+        h('span', { class: 'small muted' }, 'Or start from:'),
         Object.entries(PRESETS).map(([name, fl]) => h('button', { class: 'btn sm', type: 'button', on: { click: () => { st.filters = fl.map(x => x.slice()); drawFilters(); run(); } } }, name))));
     };
     const colPick = h('details', {}, h('summary', {}, 'Columns'), h('div', { class: 'colpick' }, Object.keys(F).map(k => {
@@ -89,7 +97,7 @@
       const th = k => {
         const s = st.sort.findIndex(([x]) => x === k);
         return h('th', { class: ['t', 'd'].includes(F[k][1]) ? '' : 'n', 'aria-sort': s === 0 ? (st.sort[0][1] > 0 ? 'ascending' : 'descending') : null },
-          h('button', { class: 'sortbtn', type: 'button', title: 'Click to sort. Shift-click to add a second sort.', on: { click: e => {
+          h('button', { class: 'sortbtn', type: 'button', 'data-k': k, title: 'Click to sort. Shift-click to add a second sort.', on: { click: e => {
             const i = st.sort.findIndex(([x]) => x === k);
             if (e.shiftKey) { if (i >= 0) st.sort[i][1] *= -1; else st.sort.push([k, -1]); }
             else st.sort = [[k, i === 0 ? -st.sort[0][1] : (F[k][1] === 't' ? 1 : -1)]];
@@ -99,11 +107,15 @@
       const note = !qq ? '' : total ? (st.filters.length ? h('p', { class: 'note' }, 'Looking up by name searches every company, so the number filters are paused. Clear the name to use them again.') : '')
         : h('p', { class: 'note' }, `Nothing here matches “${st.q.trim()}”${st.industry ? ' in this industry' : ''}. Funds and most foreign companies aren't in this table. `, h('a', { href: `/stock/${encodeURIComponent(st.q.trim().toUpperCase())}` }, 'Search all SEC-listed stocks ›'));
       filtersBox.classList.toggle('paused', !!qq);
+      const oldBox = results.querySelector('.scroll'), left = oldBox ? oldBox.scrollLeft : 0, sortKey = results.contains(document.activeElement) ? document.activeElement.dataset.k : null;
       results.replaceChildren(note, h('p', { class: 'small muted' }, `${total.toLocaleString()} of ${d.rows.length.toLocaleString()} companies match. Fundamentals are for calendar year ${d.year} (the SEC's yearly "frames"); prices are the latest close.`),
-        h('div', { class: 'scroll' }, h('table', { class: 'screen' }, h('thead', {}, h('tr', {}, st.cols.map(th))),
+        !total && !qq ? h('div', { class: 'empty' }, h('b', {}, 'No company passes all of these filters.'), ' Loosen one, or start from one of the ready-made screens above. ', h('div', {}, h('button', { class: 'btn sm', type: 'button', on: { click: () => { st.filters = []; st.industry = indSel.value = ''; drawFilters(); run(); } } }, 'Clear all filters')))
+          : h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'Results, scrolls sideways' }, h('table', { class: 'screen' }, h('thead', {}, h('tr', {}, st.cols.map(th))),
           h('tbody', {}, rows.map(r => h('tr', {}, st.cols.map(k => h('td', { class: ['t', 'd'].includes(F[k][1]) ? '' : 'n' },
             k === 'ticker' ? h('a', { href: `/stock/${encodeURIComponent(r.ticker)}` }, h('b', {}, r.ticker)) : k === 'name' ? h('a', { href: `/stock/${encodeURIComponent(r.ticker)}` }, r.name) : F[k][1] === 's' ? h('span', { class: 'sc' }, rating(r[k]), ' ', fmtv(k, r[k])) : fmtv(k, r[k])))))))),
-        total > shown ? h('button', { class: 'btn', type: 'button', on: { click: () => { shown += 200; run(); } } }, `Show more (${total - shown} left)`) : '');
+        total > shown ? h('button', { class: 'btn', type: 'button', on: { click: () => { const at = shown; shown += 200; run(); results.querySelectorAll('tbody tr')[at]?.querySelector('a')?.focus(); } } }, `Show more (${total - shown} left)`) : '');
+      const box = results.querySelector('.scroll'); if (box) box.scrollLeft = left;
+      if (sortKey) results.querySelector(`[data-k="${sortKey}"]`)?.focus({ preventScroll: true });
     };
     drawFilters();
     out.append(h('div', { class: 'row' }, q, indSel, colPick), filtersBox, results);

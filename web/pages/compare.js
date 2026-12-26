@@ -1,7 +1,7 @@
 /* Compare up to 5 stocks on any line item or ratio: raw, year-on-year % or quarter-on-quarter %. */
 (function () {
   const { h, fmt, api, page, multiLine, searchBox, tabs, table } = Tickerman;
-  const COLORS = ['var(--red)', 'var(--ink)', '#2f7fd8', '#0a9a55', '#c78400'];
+  const COLORS = ['var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c1)'];
   const ITEMS = [['revenue', 'Revenue'], ['gross_profit', 'Gross profit'], ['operating_income', 'Operating income'], ['net_income', 'Net income'],
     ['ebitda', 'EBITDA'], ['operating_cash_flow', 'Operating cash flow'], ['free_cash_flow', 'Free cash flow'], ['eps_diluted', 'EPS (diluted)'],
     ['rnd', 'R&D'], ['sbc', 'Stock-based compensation'], ['cash', 'Cash'], ['total_debt', 'Total debt'], ['equity', 'Equity'], ['shares_diluted', 'Diluted shares'],

@@ -1,7 +1,7 @@
 /* One stock: /stock/LLY/overview, /score, /financials, /holdings, /shorts, /events, /dcf */
 (function () {
   const G = Tickerman;
-  const { h, fmt, api, load, starBtn, table, tabs, barChart, multiLine, scatter, lineChart, scoreHistory, bandBar, rating, verdictBar, go } = G;
+  const { h, fmt, api, load, starBtn, table, tabs, barChart, multiLine, scatter, lineChart, scoreHistory, bandBar, rating, verdictBar, go, icon, term, subnav } = G;
   const TABS = [['overview', 'Overview'], ['score', 'Score'], ['financials', 'Financials'], ['holdings', 'Holdings'],
     ['analysts', 'Analysts'], ['technicals', 'Technicals'], ['news', 'News'], ['shorts', 'Shorts'], ['events', 'Events'], ['dcf', 'DCF']];
   const cache = {};
@@ -25,11 +25,11 @@
     return box;
   }
 
-  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, title ? h('div', { class: 'panel-h' }, title, more || '') : '', ...kids);
+  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, title ? h('h2', { class: 'panel-h' }, title, more || '') : '', ...kids);
   const sec = (root, title) => { const p = panel(title, ''); root.append(p); return p; };
   const moreLink = (href, text) => h('a', { class: 'more', href }, text + ' ›');
   const LABEL = s => s == null ? 'Not rated' : s >= 4.5 ? 'Excellent' : s >= 3.5 ? 'Good' : s >= 2.5 ? 'Fair' : s >= 1.5 ? 'Weak' : 'Poor';
-  const ICONS = { valuation: '¤', profitability: '%', growth: '↗', management: '◎', health: '♥', dividends: '$' };
+  const ICONS = { valuation: 'tag', profitability: 'percent', growth: 'trending', management: 'users', health: 'heart', dividends: 'hand' };
 
   function header(t, ov, tab) {
     const q = ov.quote || {};
@@ -38,7 +38,6 @@
     wlBtn.addEventListener('click', () => { const l = watchlist(); const i = l.indexOf(t); i >= 0 ? l.splice(i, 1) : l.push(t); setWatchlist(l); wlBtn.classList.toggle('on', i < 0); wlBtn.textContent = i < 0 ? '✓ Watchlist' : '+ Watchlist'; });
     const chg = q.change_pct;
     return h('div', {},
-      h('div', { class: 'crumbs' }, h('a', { href: `/stock/${t}` }, 'Stock'), h('span', {}, '›'), h('b', {}, (TABS.find(([id]) => id === tab) || TABS[0])[1])),
       h('div', { class: 'stock-head' },
         h('div', { class: 'sh-name' }, h('h1', {}, ov.name, ' ', h('span', { class: 'tk' }, t)),
           h('div', { class: 'muted small' }, [ov.industry, ov.exchange, ov.sic && `SIC ${ov.sic}`].filter(Boolean).join(' · '))),
@@ -48,13 +47,13 @@
           q.as_of ? h('div', { class: 'small muted' }, `Close ${fmt.date(q.as_of)} · ${ov.price_source || ''}`) : ''),
         h('div', { class: 'row sh-act' }, wlBtn,
           h('a', { class: 'btn sm', href: `/portfolio?add=${encodeURIComponent(t)}` }, '+ Portfolio'),
-          h('a', { class: 'btn sm', href: `/compare?t=${encodeURIComponent(t)}` }, '⇄ Compare'),
-          h('a', { class: 'btn sm', href: `/supply/${encodeURIComponent(t)}` }, '⋔ Supply chain'),
+          h('a', { class: 'btn sm', href: `/compare?t=${encodeURIComponent(t)}` }, icon('compare'), 'Compare'),
+          h('a', { class: 'btn sm', href: `/supply/${encodeURIComponent(t)}` }, icon('network'), 'Supply chain'),
           starBtn({ id: `stock:${t}`, type: 'Stock', title: `${ov.name} (${t})`, url: `/stock/${t}` }))));
   }
 
   // ---------- overview ----------
-  function priceChart(t) {
+  function priceChart(t, ov) {
     const chartBox = h('div');
     const chg = h('span', { class: 'small' });
     const ranges = [['1d', '1D'], ['5d', '5D'], ['1m', '1M'], ['6m', '6M'], ['ytd', 'YTD'], ['1y', '1Y'], ['5y', '5Y'], ['max', 'All']];
@@ -66,32 +65,31 @@
         return lineChart(p.map(q => ({ x: q.d, y: q.c })), { area: true, color: up ? 'var(--good)' : 'var(--bad)', format: v => '$' + fmt.num(v, 2), label: `${t} price` });
       }, 'Loading prices'));
     }, '1y');
-    return panel('Price', chg, picker, chartBox);
+    return panel('Price', chg, picker, chartBox, range52(ov));
+  }
+
+  function range52(ov) {
+    const m = ov.multiples || {}, price = (ov.quote || {}).price;
+    if (m.low_52w == null || m.high_52w == null || price == null) return '';
+    const p = Math.max(0, Math.min(100, (price - m.low_52w) / ((m.high_52w - m.low_52w) || 1) * 100));
+    return h('div', { class: 'range' }, h('div', { class: 'lbl' }, '52-week range: ', h('b', {}, `${fmt.num(p, 0)}% of the way from low to high`)),
+      h('div', { class: 'track' }, h('i', { style: `width:${p}%` }), h('b', { style: `left:${p}%`, title: `$${fmt.num(price, 2)}` })),
+      h('div', { class: 'ends' }, h('span', {}, `Low $${fmt.num(m.low_52w, 2)}`), h('span', {}, `High $${fmt.num(m.high_52w, 2)}`)));
   }
 
   function multiplesPanel(ov) {
     const m = ov.multiples || {};
-    const price = (ov.quote || {}).price;
-    const rows = [
-      ['Market cap', money(m.market_cap)], ['P/E (TTM)', x(m.pe)], ['P/E 5-yr median', x(m.pe_median_5y)],
-      ['EV / EBITDA', x(m.ev_ebitda)], ['P / OCF', x(m.pocf)], ['P / FCF', x(m.pfcf)], ['P / B', x(m.pb)], ['P / S', x(m.ps)],
-      ['EPS (TTM)', m.eps_ttm == null ? '—' : '$' + fmt.num(m.eps_ttm, 2)], ['EPS CAGR 3y', pct(m.eps_cagr_3y)],
-      ['PEG (3-yr)', fmt.num(m.peg_3y, 2)], ['PEG (5-yr)', fmt.num(m.peg_5y, 2)],
-      ['Revenue growth', pct(m.revenue_growth)], ['Revenue CAGR 3y', pct(m.revenue_cagr_3y)],
-      ['FCF growth', pct(m.fcf_growth)], ['FCF margin', pct(m.fcf_margin)], ['Net margin', pct(m.net_margin)],
-      ['Gross margin', pct(m.gross_margin)], ['FCF yield', pct(m.fcf_yield)], ['Dividend yield', pct(m.dividend_yield)],
-      ['Dividend / share', m.dps == null ? '—' : '$' + fmt.num(m.dps, 2)], ['FCF payout', pct(m.fcf_payout)],
-      ['Dividend growth', pct(m.dividend_growth)], ['Next earnings', ov.next_earnings ? fmt.date(ov.next_earnings) : '—'],
+    const groups = [
+      ['Size & earnings', [['Market cap', money(m.market_cap)], ['EPS (TTM)', m.eps_ttm == null ? '—' : '$' + fmt.num(m.eps_ttm, 2)], ['Next earnings', ov.next_earnings ? fmt.date(ov.next_earnings) : '—']]],
+      ['Is it cheap?', [['P/E (TTM)', x(m.pe)], ['P/E 5-yr median', x(m.pe_median_5y)], ['PEG (3-yr)', fmt.num(m.peg_3y, 2)], ['PEG (5-yr)', fmt.num(m.peg_5y, 2)],
+        ['EV / EBITDA', x(m.ev_ebitda)], ['P / FCF', x(m.pfcf)], ['P / OCF', x(m.pocf)], ['P / S', x(m.ps)], ['P / B', x(m.pb)], ['FCF yield', pct(m.fcf_yield)]]],
+      ['Is it growing?', [['Revenue growth', pct(m.revenue_growth)], ['Revenue CAGR 3y', pct(m.revenue_cagr_3y)], ['EPS CAGR 3y', pct(m.eps_cagr_3y)], ['FCF growth', pct(m.fcf_growth)]]],
+      ['Is it profitable?', [['Gross margin', pct(m.gross_margin)], ['Net margin', pct(m.net_margin)], ['FCF margin', pct(m.fcf_margin)]]],
+      ['Does it pay me?', [['Dividend yield', pct(m.dividend_yield)], ['Dividend / share', m.dps == null ? '—' : '$' + fmt.num(m.dps, 2)], ['Dividend growth', pct(m.dividend_growth)], ['FCF payout', pct(m.fcf_payout)]]],
     ];
-    let range = '';
-    if (m.low_52w != null && m.high_52w != null && price != null) {
-      const p = Math.max(0, Math.min(100, (price - m.low_52w) / ((m.high_52w - m.low_52w) || 1) * 100));
-      range = h('div', { class: 'range' }, h('div', { class: 'lbl' }, '52-week range'),
-        h('div', { class: 'track' }, h('i', { style: `width:${p}%` }), h('b', { style: `left:${p}%`, title: `$${fmt.num(price, 2)}` })),
-        h('div', { class: 'ends' }, h('span', {}, `$${fmt.num(m.low_52w, 2)}`), h('span', {}, `$${fmt.num(m.high_52w, 2)}`)));
-    }
-    return h('section', { class: 'panel mult' }, h('div', { class: 'panel-h' }, 'Multiples & size'),
-      h('dl', {}, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])), range,
+    const block = ([title, rows]) => h('div', {}, h('h3', {}, title), h('dl', {}, rows.map(([k, v]) => [h('dt', {}, term(k)), h('dd', {}, v)])));
+    return panel('Key numbers', h('span', { class: 'small muted' }, 'Hover or tap an underlined term to see what it means'),
+      h('div', { class: 'mult-g' }, block(groups[1]), h('div', {}, block(groups[0]), h('div', { style: 'height:1.2rem' }), block(groups[3])), h('div', {}, block(groups[2]), h('div', { style: 'height:1.2rem' }), block(groups[4]))),
       h('p', { class: 'small muted' }, `Trailing twelve months to ${fmt.date(m.ttm_end)}. Forward P/E needs analyst estimates, which have no free source.`));
   }
 
@@ -104,13 +102,13 @@
 
   function scoreRows(s, t) {
     return h('div', { class: 'sc-rows' }, Object.entries(s.categories).map(([id, c]) => h('a', { class: 'sc-cat', href: `/stock/${t}/score#${id}` },
-      h('span', { class: 'ic', 'aria-hidden': 'true' }, ICONS[id] || '•'), h('span', {}, c.label), rating(c.score),
-      h('b', { class: cls(c.score) }, c.score ?? 'n/a'), h('span', { class: `badge ${cls(c.score) === 'neutral' ? '' : cls(c.score)}` }, LABEL(c.score)), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'))));
+      icon(ICONS[id]), h('span', {}, c.label), rating(c.score),
+      h('b', { class: cls(c.score) }, c.score ?? 'n/a'), h('span', { class: `badge ${cls(c.score) === 'neutral' ? '' : cls(c.score)}` }, LABEL(c.score)), h('span', { class: 'chev' }, icon('chevron')))));
   }
   function scoreSummary(ov, t) {
     const s = ov.score;
     if (!s) return panel('Score card', '', h('p', { class: 'muted' }, 'No score yet.'));
-    return h('section', { class: 'panel scorecard' }, h('div', { class: 'panel-h' }, 'Score card', moreLink(`/stock/${t}/score`, 'View score tab')),
+    return h('section', { class: 'panel scorecard' }, h('h2', { class: 'panel-h' }, 'Score card', moreLink(`/stock/${t}/score`, 'View score tab')),
       h('div', { class: 'sc-top' }, h('div', { class: `big ${cls(s.overall)}` }, s.overall ?? '—', h('span', { class: 'of' }, ' / 5')),
         h('div', {}, h('span', { class: `badge ${cls(s.overall) === 'neutral' ? '' : cls(s.overall)}` }, s.label), h('div', { class: 'small muted' }, `Compared with ${s.peers}`))),
       scoreRows(s, t),
@@ -129,7 +127,7 @@
   const short = d => d ? fmt.date(d).replace(/,? \d{4}$/, '') : '';
 
   function activity(t) {
-    const box = h('div', { class: 'panels' });
+    const box = h('div', { class: 'panels three' });
     const card = (title, href, promise, fn) => box.append(panel(title, moreLink(href, 'Details'), asyncBlock(promise, fn)));
     card('Insider activity', `/stock/${t}/holdings`, once('sec/insiders', { q: t, count: '40', buys_only: '0' }), d => {
       const v = insiderVerdict(d);
@@ -150,11 +148,11 @@
 
   function overview(root, t, ov) {
     root.append(
-      h('div', { class: 'ov-top' }, priceChart(t), multiplesPanel(ov)),
+      h('div', { class: 'ov-top' }, priceChart(t, ov), scoreSummary(ov, t)), multiplesPanel(ov),
       panel('5-year valuation', moreLink(`/stock/${t}/dcf`, 'DCF calculator'), bandsBlock(ov)),
-      h('div', { class: 'panels' }, scoreSummary(ov, t), panel('Trailing twelve months, by quarter', moreLink(`/stock/${t}/financials`, 'View financials'),
+      panel('Trailing twelve months, by quarter', moreLink(`/stock/${t}/financials`, 'View financials'),
         h('div', { class: 'minis' }, [['revenue', 'Revenue'], ['operating_cash_flow', 'Operating cash flow'], ['free_cash_flow', 'Free cash flow'], ['net_income', 'Net income']]
-          .map(([k, l]) => h('div', {}, h('div', { class: 'lbl' }, l), barChart((ov.ttm || []).map(r => ({ x: r.end, y: r[k] })), { label: l, height: 120 })))))),
+          .map(([k, l]) => h('div', {}, h('div', { class: 'lbl' }, l), barChart((ov.ttm || []).map(r => ({ x: r.end, y: r[k] })), { label: l, height: 130 }))))),
       h('h2', {}, 'Smart money'), activity(t),
       h('div', { style: 'height:16px' }),
       panel('Recent events', moreLink(`/stock/${t}/events`, 'View events tab'), asyncBlock(once('stock/events', { ticker: t, count: '6' }), d => eventsList(d.events.slice(0, 6)))));
@@ -167,7 +165,7 @@
     const histBox = h('div');
     const keys = [['overall', 'Overall'], ['valuation', 'Valuation'], ['profitability', 'Profitability'], ['growth', 'Growth'], ['management', 'Management'], ['health', 'Financial health'], ['dividends', 'Dividends']];
     root.append(h('div', { class: 'panels' },
-      h('section', { class: 'panel scorecard' }, h('div', { class: 'panel-h' }, 'Scorecard'),
+      h('section', { class: 'panel scorecard' }, h('h2', { class: 'panel-h' }, 'Scorecard'),
         h('div', { class: 'sc-top' }, h('div', { class: `big ${cls(s.overall)}` }, s.overall ?? '—', h('span', { class: 'of' }, ' / 5')),
           h('div', {}, h('span', { class: `badge ${cls(s.overall) === 'neutral' ? '' : cls(s.overall)}` }, s.label), h('div', { class: 'small muted' }, `Peers: ${s.peers}`))),
         scoreRows(s, t), h('p', { class: 'small muted' }, s.peer_note || '')),
@@ -175,9 +173,9 @@
         h('p', { class: 'small muted' }, 'The line is the share price at each quarter end, green when the score was 3.5 or more, amber from 2.5, red below. Past quarters are rated against today\'s peer group, so this shows how the company has changed rather than how it ranked at the time.'))),
       h('div', { style: 'height:16px' }));
     for (const [id, c] of Object.entries(s.categories)) {
-      root.append(h('section', { class: 'panel', id }, h('div', { class: 'panel-h' }, h('span', { class: 'ic', 'aria-hidden': 'true' }, ICONS[id] || '•'), c.label, rating(c.score), h('b', { class: cls(c.score) }, c.score == null ? 'not rated' : `${c.score} / 5`), h('span', { class: `badge ${cls(c.score) === 'neutral' ? '' : cls(c.score)}` }, LABEL(c.score))),
+      root.append(h('section', { class: 'panel', id }, h('h2', { class: 'panel-h' }, icon(ICONS[id]), c.label, rating(c.score), h('b', { class: cls(c.score) }, c.score == null ? 'not rated' : `${c.score} / 5`), h('span', { class: `badge ${cls(c.score) === 'neutral' ? '' : cls(c.score)}` }, LABEL(c.score))),
         table([
-          { label: 'Metric', get: m => m.label },
+          { label: 'Metric', get: m => term(m.label) },
           { label: 'Company', n: 1, get: m => m.unit === '%' ? pct(m.value) : x(m.value) },
           { label: 'Peer median', n: 1, get: m => m.unit === '%' ? pct(m.peer_median) : x(m.peer_median) },
           { label: 'vs peers', n: 1, get: m => { if (m.value == null || m.peer_median == null) return '—'; const d = m.value - m.peer_median; const good = (d > 0) === m.higher_is_better; return h('span', { class: d === 0 ? '' : good ? 'good' : 'bad' }, m.unit === '%' ? `${d > 0 ? '+' : ''}${d.toFixed(1)}pp` : `${d > 0 ? '+' : ''}${d.toFixed(2)}×`); } },
@@ -219,8 +217,8 @@
     const cols = rows.slice().reverse();
     const out = h('div');
     for (const [st, title] of [['income', 'Income statement'], ['balance', 'Balance sheet'], ['cashflow', 'Cash flow']]) {
-      out.append(h('h3', { class: 'cat-h' }, title), h('div', { class: 'scroll' }, h('table', { class: 'fin' },
-        h('thead', {}, h('tr', {}, h('th', {}, ''), cols.map(r => h('th', { class: 'n' }, r.period.replace('TTM ', ''))))),
+      out.append(h('h3', { class: 'cat-h' }, title), h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'Statement, scrolls sideways' }, h('table', { class: 'fin' },
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Item')), cols.map(r => h('th', { class: 'n' }, r.period.replace('TTM ', ''))))),
         h('tbody', {}, f.statements[st].map(k => h('tr', {}, h('th', { scope: 'row' }, f.labels[k] || k), cols.map(r => h('td', { class: 'n' },
           r[k] == null ? '—' : k.startsWith('eps') || k === 'dividends_per_share' ? '$' + fmt.num(r[k], 2) : k.startsWith('shares') ? fmt.num(r[k] / 1e6, 1) + 'M' : fmt.usd(r[k])))))))));
     }
@@ -236,8 +234,8 @@
   function ratiosTable(rows) {
     const cols = rows.slice().reverse();
     const f = (v, u) => v == null ? '—' : u === '%' ? pct(v) : u === '$' ? '$' + fmt.num(v, 2) : fmt.num(v, 2);
-    return h('div', {}, RATIO_GROUPS.map(([title, items]) => [h('h3', { class: 'cat-h' }, title), h('div', { class: 'scroll' }, h('table', { class: 'fin' },
-      h('thead', {}, h('tr', {}, h('th', {}, ''), cols.map(r => h('th', { class: 'n' }, r.period.replace('TTM ', ''))))),
+    return h('div', {}, RATIO_GROUPS.map(([title, items]) => [h('h3', { class: 'cat-h' }, title), h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'Statement, scrolls sideways' }, h('table', { class: 'fin' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Item')), cols.map(r => h('th', { class: 'n' }, r.period.replace('TTM ', ''))))),
       h('tbody', {}, items.map(([k, l, u]) => h('tr', {}, h('th', { scope: 'row' }, l), cols.map(r => h('td', { class: 'n' }, f((r.ratios || {})[k], u))))))))]));
   }
 
@@ -254,7 +252,7 @@
       body.replaceChildren(sel.length ? table(cols, sel.slice(0, 100)) : h('p', { class: 'muted' }, empty));
     };
     return h('div', {}, h('div', { class: 'grid', style: 'margin-bottom:14px' }, cards),
-      tabs([{ id: 'trades', label: '⇄ Trades' }, { id: 'buys', label: '↗ Buys' }, { id: 'sells', label: '↘ Sells' }], pick, 'trades'), body);
+      tabs([{ id: 'trades', label: 'All trades' }, { id: 'buys', label: 'Buys' }, { id: 'sells', label: 'Sells' }], pick, 'trades'), body);
   }
   const act = (txt, kind) => h('span', { class: 'badge ' + (kind === 'buy' ? 'good' : kind === 'sell' ? 'bad' : '') }, txt);
 
@@ -399,7 +397,7 @@
           h('p', { class: 'small muted' }, 'How it works: the cash measure grows at your rate (slowing by the decay each year). In the final year the company is valued at the exit multiple, divided by the projected share count. That future price, discounted at your target return, is the fair value. The link in the address bar keeps these settings.'));
       };
       drawForm(); calc();
-      return h('div', { class: 'dcf' }, h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, 'Your assumptions'), form), h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, 'Result'), out));
+      return h('div', { class: 'dcf' }, h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, 'Your assumptions'), form), h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, 'Result'), out));
     }, 'Loading financials'));
   }
 
@@ -420,14 +418,14 @@
         body.replaceChildren(
           panel('Price, moving averages & Bollinger Bands', h('span', { class: 'small muted' }, 'grey dashed = Bollinger 20-day ±2σ'),
             multiLine([ser('bb_up', 'Bollinger upper', 'var(--mute)', { dash: '3 3', width: 1 }), ser('bb_dn', 'Bollinger lower', 'var(--mute)', { dash: '3 3', width: 1 }),
-              ser('c', 'Price', 'var(--ink)'), ser('sma20', '20-day', '#c78400', { width: 1.4 }), ser('sma50', '50-day', '#2f7fd8', { width: 1.6 }), ser('sma200', '200-day', 'var(--red)', { width: 1.8 })],
+              ser('c', 'Price', 'var(--ink)'), ser('sma20', '20-day', 'var(--c4)', { width: 1.4 }), ser('sma50', '50-day', 'var(--c2)', { width: 1.6 }), ser('sma200', '200-day', 'var(--c3)', { width: 1.8 })],
             { label: 'Price with moving averages', height: 300, format: f$ }),
-            h('div', { class: 'legend small' }, [['var(--ink)', 'Price'], ['#c78400', '20-day'], ['#2f7fd8', '50-day'], ['var(--red)', '200-day']].map(([c, l]) => h('span', {}, h('i', { style: `background:${c}` }), l)))),
+            h('div', { class: 'legend small' }, [['var(--ink)', 'Price'], ['var(--c4)', '20-day'], ['var(--c2)', '50-day'], ['var(--c3)', '200-day']].map(([c, l]) => h('span', {}, h('i', { style: `background:${c}` }), l)))),
           h('div', { class: 'panels' },
             panel('RSI (14)', h('span', { class: 'small muted' }, 'above 70 overbought · below 30 oversold'),
-              multiLine([ser('rsi', 'RSI', '#8a5cf5')], { label: 'RSI', height: 180, lo: 0, hi: 100, guides: [{ y: 70, color: 'var(--bad)' }, { y: 30, color: 'var(--good)' }], format: v => fmt.num(v, 0) })),
+              multiLine([ser('rsi', 'RSI', 'var(--c4)')], { label: 'RSI', height: 180, lo: 0, hi: 100, guides: [{ y: 70, color: 'var(--bad)' }, { y: 30, color: 'var(--good)' }], format: v => fmt.num(v, 0) })),
             panel('MACD (12, 26, 9)', h('span', { class: 'small muted' }, 'MACD crossing above the signal line = rising momentum'),
-              multiLine([ser('macd', 'MACD', '#2f7fd8'), ser('signal', 'Signal', 'var(--red)', { width: 1.4 })], { label: 'MACD', height: 130, format: v => fmt.num(v, 2) }),
+              multiLine([ser('macd', 'MACD', 'var(--c2)'), ser('signal', 'Signal', 'var(--c3)', { width: 1.4 })], { label: 'MACD', height: 130, format: v => fmt.num(v, 2) }),
               barChart(pts.map(p => ({ x: p.d, y: p.hist })), { label: 'MACD histogram', height: 80, axis: false, format: v => fmt.num(v, 2) }))));
       };
       wrap.append(sig, h('div', { class: 'row' }, tabs([{ id: '66', label: '3M' }, { id: '130', label: '6M' }, { id: '250', label: '1Y' }, { id: '750', label: '3Y' }, { id: '1500', label: 'Max' }], v => { span = +v; draw(); }, '250')), body);
@@ -509,9 +507,9 @@
       root.append(asyncBlock(once('stock/overview', { ticker: t }), ov => {
         // A company name or old spelling in the address (/stock/ROCKET LAB, /stock/BRK.B): move to the real ticker, which prices need.
         if (ov.ticker && ov.ticker.toUpperCase() !== t) { setTimeout(() => location.pathname === here && go(`/stock/${encodeURIComponent(ov.ticker)}${p.tab ? '/' + p.tab : ''}${location.search}`, true)); return null; }
-        const wrap = h('div');
+        const wrap = h('div', { class: 'stock' });
         wrap.append(header(ov.ticker || t, ov, tab),
-          h('nav', { class: 'subnav', 'aria-label': 'Stock pages' }, TABS.map(([id, label]) => h('a', { href: `/stock/${t}${id === 'overview' ? '' : '/' + id}`, 'aria-current': id === tab ? 'page' : null }, label))),
+          subnav('Stock pages', TABS.map(([id, label]) => [id, label, `/stock/${t}${id === 'overview' ? '' : '/' + id}`]), tab),
           ov.price_error ? h('p', { class: 'note' }, h('b', {}, 'No share price. '), `Valuation needs a price and none of the free price sources answered (${ov.price_error}).`) : '');
         const body = h('div');
         wrap.append(body);

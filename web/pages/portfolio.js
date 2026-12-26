@@ -20,7 +20,7 @@
       const gain = v => h('span', { class: v >= 0 ? 'good' : 'bad' }, `${v >= 0 ? '+' : '−'}${money(Math.abs(v))}`);
       const pts = k => [{ x: '0y', y: d.total }, ...f.map(r => ({ x: `${r.years}y`, y: r[k] }))];
       box.replaceWith(h('div', { class: 'panels' },
-        h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, 'Risk score'),
+        h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, 'Risk score'),
           h('div', { class: 'sc-top' }, h('div', { class: `big ${c}` }, fmt.num(d.risk, 1), h('span', { class: 'of' }, ' / 10')),
             h('div', {}, h('span', { class: `badge ${c}` }, `${d.risk_label} risk`), h('div', { class: 'small muted' }, '1 = very safe, 10 = very risky'))),
           h('div', { class: 'risk-parts' }, d.parts.map(p => h('div', { class: 'rp' },
@@ -32,11 +32,11 @@
             h('div', {}, h('div', { class: 'lbl' }, `Past ${Math.round(d.months / 12)}y, per year`), h('b', {}, d.past_yearly == null ? '—' : fmt.pct(d.past_yearly, 1))),
             h('div', {}, h('div', { class: 'lbl' }, 'S&P 500, same period'), h('b', {}, d.bench_yearly == null ? '—' : fmt.pct(d.bench_yearly, 1)))),
           h('p', { class: 'small muted' }, 'Past returns use today\'s weights over the last 5 years of monthly prices.')),
-        h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, 'Forecast: 1, 3 and 5 years'),
+        h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, 'Forecast: 1, 3 and 5 years'),
           h('div', { class: 'small muted' }, `Expected return ${fmt.pct(d.expected, 1)} a year, from ${money(d.total)} today.`),
           multiLine([{ name: 'Good case', color: 'var(--good)', points: pts('good') }, { name: 'Middle case', color: 'var(--accent)', points: pts('middle') }, { name: 'Bad case', color: 'var(--bad)', points: pts('bad') }], { label: 'Portfolio value scenarios', height: 200, format: money }),
-          h('div', { class: 'scroll' }, h('table', { class: 'fin' },
-            h('thead', {}, h('tr', {}, h('th', {}, ''), f.map(r => h('th', { class: 'n' }, `${r.years} year${r.years > 1 ? 's' : ''}`)))),
+          h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'Forecast by case' }, h('table', { class: 'fin' },
+            h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Item')), f.map(r => h('th', { class: 'n' }, `${r.years} year${r.years > 1 ? 's' : ''}`)))),
             h('tbody', {},
               [['good', 'Good case (1 in 10 better)'], ['middle', 'Middle case'], ['bad', 'Bad case (1 in 10 worse)']].map(([k, l]) => h('tr', {}, h('th', { scope: 'row' }, l),
                 f.map(r => h('td', { class: 'n' }, h('div', {}, money(r[k])), h('div', { class: 'small' }, gain(r[`${k}_gain`]), h('span', { class: 'muted' }, ` · ${fmt.pct(r[`${k}_yearly`], 1)}/yr`)))))),
@@ -58,16 +58,20 @@
       if (shared) root.append(h('div', { class: 'note' }, `This link holds a shared portfolio of ${shared.length} positions. `,
         h('button', { class: 'btn sm', type: 'button', on: { click: () => { set(shared); history.replaceState(null, '', '/portfolio'); Tickerman.go('/portfolio', true); } } }, 'Replace mine with it')));
       const form = h('section', { class: 'panel' });
-      const tIn = h('input', { type: 'text', placeholder: 'Ticker', value: (qs.get('add') || '').toUpperCase(), 'aria-label': 'Ticker', size: 8 });
-      const sIn = h('input', { type: 'number', step: 'any', placeholder: 'Shares', 'aria-label': 'Shares' });
-      const cIn = h('input', { type: 'number', step: 'any', placeholder: 'Cost per share ($)', 'aria-label': 'Cost per share' });
+      const tBox = searchBox(() => sIn.focus(), { placeholder: 'e.g. AAPL or Apple', label: 'Stock', keep: true, value: (qs.get('add') || '').toUpperCase() }), tIn = tBox.querySelector('input');
+      const err = h('p', { class: 'form-err', role: 'alert' });
+      const field = (label, el) => h('div', { class: 'field' }, h('span', { class: 'lbl', 'aria-hidden': 'true' }, label), el);
+      const sIn = h('input', { type: 'number', step: 'any', min: 0, 'aria-label': 'Shares' });
+      const cIn = h('input', { type: 'number', step: 'any', min: 0, 'aria-label': 'Cost per share' });
       const dIn = h('input', { type: 'date', 'aria-label': 'Date bought' });
-      form.append(h('div', { class: 'panel-h' }, 'Add a holding'), h('div', { class: 'row' }, searchBox(it => { tIn.value = it.ticker; }, { placeholder: 'Find a stock' }), tIn, sIn, cIn, dIn,
+      form.append(h('h2', { class: 'panel-h' }, 'Add a holding'), h('div', { class: 'add-row' }, field('Stock', tBox), field('Shares', sIn), field('Cost per share ($, optional)', cIn), field('Date bought (optional)', dIn),
         h('button', { class: 'btn red', type: 'button', on: { click: () => {
-          const t = tIn.value.trim().toUpperCase(); if (!t || !(+sIn.value > 0)) { tIn.focus(); return; }
+          const t = tIn.value.trim().toUpperCase(); const bad = !t ? [tIn, 'Pick a stock first.'] : !(+sIn.value > 0) ? [sIn, 'Enter how many shares you own.'] : null;
+          for (const el of [tIn, sIn]) el.removeAttribute('aria-invalid');
+          if (bad) { err.textContent = bad[1]; bad[0].setAttribute('aria-invalid', 'true'); bad[0].focus(); return; }
           const l = get(); l.push({ ticker: t, shares: +sIn.value, cost: +cIn.value || null, date: dIn.value || null }); set(l);
           history.replaceState(null, '', '/portfolio'); Tickerman.go('/portfolio', true);
-        } } }, 'Add')));
+        } } }, 'Add')), err);
       root.append(form);
       const list = get();
       if (!list.length) { root.append(h('div', { class: 'empty' }, 'No holdings yet. Add one above, or press "+ Portfolio" on any stock page.')); return; }
@@ -105,7 +109,7 @@
             { label: 'Score', n: 1, get: r => fmt.num(r.score, 1) },
             { label: '', get: r => h('button', { class: 'btn sm', type: 'button', on: { click: () => { const l = get(); l.splice(r.i, 1); set(l); Tickerman.go('/portfolio', true); } } }, 'Remove') }], rows),
           h('div', { style: 'height:16px' }), riskBox(list),
-          h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, 'Allocation'), bars(rows.filter(r => r.value).sort((a, b) => b.value - a.value).map(r => ({ label: r.ticker, value: r.value / total * 100 })), { max: 100 })),
+          h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, 'Allocation'), bars(rows.filter(r => r.value).sort((a, b) => b.value - a.value).map(r => ({ label: r.ticker, value: r.value / total * 100 })), { max: 100 })),
           h('div', { class: 'row', style: 'margin-top:16px' }, copy, h('span', { class: 'small muted' }, 'The link contains your holdings; anyone with it can see them.'))));
       }).catch(e => box.replaceWith(h('div', { class: 'err' }, e.message)));
     },

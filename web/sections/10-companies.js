@@ -146,7 +146,7 @@
       };
 
       root.append(
-        h('h1', {}, 'Companies'),
+        h('h1', {}, 'New filings'),
         h('p', { class: 'lede' }, 'New SEC filings as they land, companies heading for an IPO, and a health check for any US-listed company built from its own filings.'),
         form, prof,
         h('h2', {}, 'Your watchlist'), wlBox,
