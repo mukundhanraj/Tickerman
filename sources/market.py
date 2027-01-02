@@ -8,9 +8,12 @@ builds data/market.json (tools/build_market.py) so pages never wait for it.
 """
 import bisect
 import json
+import math
+import re
 import statistics
 import threading
 import time
+from collections import Counter
 from datetime import date, timedelta
 
 import config
@@ -21,9 +24,10 @@ from sources.sec_edgar import _tickers, cik10, submissions
 
 REV_TAGS = ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
             "RevenueFromContractWithCustomerIncludingAssessedTax", "RevenuesNetOfInterestExpense"]
+NI_TAGS = ["NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss"]
 DURATION = {  # field: tags (first found per company wins)
     "revenue": REV_TAGS, "cost_of_revenue": ["CostOfRevenue", "CostOfGoodsAndServicesSold"],
-    "gross_profit": ["GrossProfit"], "operating_income": ["OperatingIncomeLoss"], "net_income": ["NetIncomeLoss"],
+    "gross_profit": ["GrossProfit"], "operating_income": ["OperatingIncomeLoss"], "net_income": NI_TAGS,
     "ocf": ["NetCashProvidedByUsedInOperatingActivities"], "capex": ["PaymentsToAcquirePropertyPlantAndEquipment"],
     "sbc": ["ShareBasedCompensation"], "dividends": ["PaymentsOfDividendsCommonStock", "PaymentsOfDividends"],
     "buybacks": ["PaymentsForRepurchaseOfCommonStock"], "interest": ["InterestExpense", "InterestExpenseNonoperating"],
@@ -31,6 +35,8 @@ DURATION = {  # field: tags (first found per company wins)
     "eps": ["EarningsPerShareDiluted"], "income_tax": ["IncomeTaxExpenseBenefit"],
     "pretax": ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"],
 }
+SHARE_TAGS = ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"]
+CHECKED = ("revenue", "net_income", "operating_income", "ocf", "eps")   # line items a proxy statement can repeat
 PREV = {"revenue", "gross_profit", "operating_income", "net_income", "ocf", "capex", "eps", "dividends"}
 INSTANT = {
     "assets": ["Assets"], "liabilities": ["Liabilities"], "equity": ["StockholdersEquity"],
@@ -62,26 +68,151 @@ def _frame(taxonomy, tag, unit, period):
 
 
 def _collect(fields, period, unit_for, progress):
-    out = {}
-    for i, (field, tags) in enumerate(fields.items()):
+    """-> ({cik: {field: value}}, {cik: {field: (tag, SEC row, replaced a smaller one)}})."""
+    out, src = {}, {}
+    for field, tags in fields.items():
         progress(f"line items: {field} ({period})")
         for tag in tags:
             for cik, r in _frame("us-gaap", tag, unit_for(field), period).items():
-                out.setdefault(cik, {}).setdefault(field, r["val"])
-                out[cik].setdefault("name", r.get("entityName"))
+                row = out.setdefault(cik, {})
+                if field not in row:
+                    row[field] = r["val"]
+                    src.setdefault(cik, {})[field] = (tag, r, False)
+                elif tag == "Revenues" and r["val"] > row[field] * 1.02:
+                    # contract revenue leaves out rentals, insurance premiums, interest...: the total is the larger one
+                    row[field] = r["val"]
+                    src[cik][field] = (tag, r, True)
+                row.setdefault("name", r.get("entityName"))
+    return out, src
+
+
+def _filed_value(cik, tag, row, unit):
+    """The value from the company's own report for the same period, skipping proxy statements (forms 14A and 14C).
+    None if only proxy statements have it. Raises if SEC can't be read."""
+    data, _ = get_json(f"https://data.sec.gov/api/xbrl/companyconcept/CIK{cik10(cik)}/us-gaap/{tag}.json", ttl="slow")
+    same, near = [], []
+    for f in data.get("units", {}).get(unit, []):
+        if "14A" in f.get("form", "") or "14C" in f.get("form", "") or not f.get("start"):
+            continue
+        off = [abs((date.fromisoformat(f[k]) - date.fromisoformat(row[k])).days) for k in ("start", "end")]
+        if max(off) <= 31:
+            (near if max(off) else same).append((f["filed"], f["val"]))
+    hits = same or near
+    return max(hits)[1] if hits else None
+
+
+def _repair(vals, src, weighted, ciks, period, progress):
+    """SEC's frames keep the value from the newest filing. That can be a proxy statement, whose pay-versus-performance
+    table repeats net income (often mis-scaled: 1,325 for $1,325 million). Such values come from another filing than
+    the rest of the row, or don't fit EPS x average shares; re-read those from the annual report."""
+    fixed = []
+    other_ni = [_frame("us-gaap", t, "USD", period) for t in NI_TAGS[1:]]
+    for n, cik in enumerate(ciks):
+        if n % 500 == 0:
+            progress(f"checking figures against the annual reports: {n}/{len(ciks)}")
+        row, where = vals.get(cik, {}), src.get(cik, {})
+        accns = Counter(r.get("accn") for _, r, _ in where.values())
+        main = accns.most_common(1)[0][0] if accns else None
+        for field in CHECKED:
+            if field not in where:
+                continue
+            tag, r, _ = where[field]
+            odd, broken, fits = r.get("accn") != main, False, False
+            if field == "net_income" and weighted.get(cik) and row.get("eps"):
+                x = row[field] / (weighted[cik] * row["eps"])
+                fits = 1 / 3 < x < 3
+                broken = not fits
+                odd = broken or (odd and not 0.9 < x < 1.1)
+            if not odd or not r.get("start"):
+                continue
+            try:
+                v = _filed_value(cik, tag, r, "USD/shares" if field == "eps" else "USD")
+            except Exception:
+                if broken:  # can't confirm it, and it doesn't add up: a gap is better than a wrong figure
+                    del row[field]
+                continue
+            if v is None and field == "net_income":  # some companies use another tag in the annual report
+                v = next((f[cik]["val"] for f in other_ni if cik in f and f[cik].get("accn") == main), None)
+                if v is None and (fits or not broken and abs(row[field]) >= 1e6):
+                    continue
+            if v == row[field]:
+                continue
+            fixed.append((cik, field, row[field], v))
+            if v is None:
+                del row[field]
+            else:
+                row[field] = v
+    return fixed
+
+
+def _one_revenue(cur, prev, src, src_prev):
+    """Revenue growth must compare the same line item in both years."""
+    for cik, c in cur.items():
+        p = prev.get(cik, {})
+        if "revenue" not in c or "revenue" not in p:
+            continue
+        (t, _, total), (tp, _, total_prev) = src[cik]["revenue"], src_prev[cik]["revenue"]
+        if t != tp and (total or total_prev):   # all revenue against contract revenue only
+            del p["revenue"]
+
+
+def _thousands_apart(a, b):
+    """True when two share counts differ by about 1,000 or 1,000,000 times: one was filed in the wrong scale."""
+    k = abs(math.log10(a / b))
+    return any(abs(k - n) < 0.2 for n in (3, 6))
+
+
+def share_count(reported, weighted, implied):
+    """Shares for the market cap. reported: counts on the covers of recent quarterly reports, newest first. The newest one
+    comes first (it follows splits and share sales), then net income / EPS. weighted: the year's average count.
+    A count in the wrong scale, or for only one of several share classes, is spotted by comparing it with the others."""
+    implied = implied if implied and implied > 0 else None
+    refs = [v for v in (implied, weighted) if v and v > 0]
+    if reported and reported[0] > 0:
+        if refs and all(_thousands_apart(reported[0], v) for v in refs):
+            return implied or max(reported[0], weighted)
+        if len(refs) == 2 and 0.8 < implied / weighted < 1.25 and max(reported) < 0.6 * weighted:
+            return implied   # never close to the year's average, so not a reverse split: one share class only
+        return reported[0]
+    if implied and weighted and weighted > 0 and not 1 / 30 < implied / weighted < 30:
+        # an average count filed in thousands is common; any other mismatch can't be settled
+        return implied if implied > weighted and _thousands_apart(implied, weighted) else None
+    return implied
+
+
+def _reported_shares(today=None):
+    """{cik: [shares outstanding, newest first]} from the covers of the latest reports. Only companies that report every quarter: annual
+    filers are mostly foreign, and their share count doesn't match the price of the US-listed certificate (ADR)."""
+    today = today or date.today()
+    q = today.year * 4 + (today.month - 1) // 3
+    frames = [_frame("dei", "EntityCommonStockSharesOutstanding", "shares", f"CY{n // 4}Q{n % 4 + 1}I") for n in range(q, q - 6, -1)]
+    out = {}
+    for cik in set().union(*frames):
+        have = [cik in f for f in frames]
+        if any(a and b for a, b in zip(have, have[1:])):
+            out[cik] = [f[cik]["val"] for f in frames if cik in f]
     return out
 
 
 def build_table(progress=lambda s: None, with_sic=True, with_prices=True):
     y = frame_year()
     unit = lambda f: "USD-per-shares" if f == "eps" else "USD"
-    cur = _collect(DURATION, f"CY{y}", unit, progress)
-    prev = _collect({k: v for k, v in DURATION.items() if k in PREV}, f"CY{y - 1}", unit, progress)
-    inst = _collect(INSTANT, f"CY{y}Q4I", unit, progress)
-    inst_prev = _collect({"equity": INSTANT["equity"], "assets": INSTANT["assets"]}, f"CY{y - 1}Q4I", unit, progress)
+    cur, src = _collect(DURATION, f"CY{y}", unit, progress)
+    prev, src_prev = _collect({k: v for k, v in DURATION.items() if k in PREV}, f"CY{y - 1}", unit, progress)
+    inst, _ = _collect(INSTANT, f"CY{y}Q4I", unit, progress)
+    inst_prev, _ = _collect({"equity": INSTANT["equity"], "assets": INSTANT["assets"]}, f"CY{y - 1}Q4I", unit, progress)
     tick = {}
     for t in _tickers():
         tick.setdefault(int(t["cik_str"]), (t["ticker"], t["title"]))
+    weighted = {}
+    for vals, source, year in ((cur, src, y), (prev, src_prev, y - 1)):
+        avg = _collect({"n": SHARE_TAGS}, f"CY{year}", lambda f: "shares", progress)[0]
+        weighted[year] = {cik: v["n"] for cik, v in avg.items()}
+        fixed = _repair(vals, source, weighted[year], list(tick), f"CY{year}", progress)
+        progress(f"corrected {len(fixed)} figures for {len({f[0] for f in fixed})} companies ({year})")
+    _one_revenue(cur, prev, src, src_prev)
+    reported = _reported_shares()
+    quarterly = _frame("us-gaap", "Assets", "USD", f"CY{y + 1}Q1I")
     rows = []
     for cik, (ticker, title) in tick.items():
         c = cur.get(cik, {})
@@ -92,6 +223,11 @@ def build_table(progress=lambda s: None, with_sic=True, with_prices=True):
         r.update({k: v for k, v in inst.get(cik, {}).items() if k != "name"})
         r.update({f"{k}_prev": v for k, v in prev.get(cik, {}).items() if k != "name"})
         r.update({f"{k}_prev": v for k, v in inst_prev.get(cik, {}).items() if k != "name"})
+        implied = r["net_income"] / r["eps"] if r.get("net_income") and r.get("eps") else None
+        if cik not in quarterly and src.get(cik, {}).get("net_income", ("",))[0] != NI_TAGS[0]:
+            implied = None   # annual filer, mostly foreign: its shares may not match the price of the US certificate (ADR)
+        # a preferred share's price says nothing about the common shares
+        r["shares_out"] = None if re.search(r"-P[A-Z]?$", ticker) else share_count(reported.get(cik), weighted[y].get(cik), implied)
         rows.append(r)
     rows.sort(key=lambda r: -(r.get("revenue") or 0))
     if with_sic:
@@ -239,11 +375,14 @@ def metrics(r):
     gp = r.get("gross_profit")
     if gp is None and rev is not None and r.get("cost_of_revenue") is not None:
         gp = rev - r["cost_of_revenue"]
-    shares = _d(ni, r.get("eps")) if r.get("eps") and ni else None
+    # a table built before share counts were added has no shares_out
+    shares = r["shares_out"] if "shares_out" in r else _d(ni, r.get("eps")) if r.get("eps") and ni else None
     if shares is not None and shares <= 0:
         shares = None
     price = r.get("price")
     mcap = price * shares if price and shares else None
+    if mcap and mcap > 1e9 and r.get("assets") and mcap > 5000 * r["assets"]:
+        mcap = None   # not believable: usually a US certificate (ADR) that stands for many foreign shares
     tax = _d(r.get("income_tax"), r.get("pretax"))
     tax = 0.21 if tax is None else min(max(tax, 0), 0.5)
     invested = None if eq is None else eq + (debt or 0) - (r.get("cash") or 0)

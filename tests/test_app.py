@@ -85,6 +85,26 @@ def prepare_v2():
     smartmoney.book(wait=True)
 
 
+def check_market_figures(scr):
+    """A proxy statement's mis-scaled net income, revenue beyond contracts, and the share count behind the market cap."""
+    from sources import financials, market
+    r = next(r for r in market.table()["rows"] if r["ticker"] == "PEER5")
+    assert (r["net_income"], r["net_income_prev"]) == (1.5e9, 1.4e9), r
+    assert r["revenue"] == 11e9 and r["revenue_prev"] == 11e9, r
+    assert r["shares_out"] == 480e6 and r["market_cap"] == 480e6 * r["price"], r
+    f = market.share_count
+    assert f([480e6], 500e6, 500e6) == 480e6
+    assert f([700e6], 716.4, 716e6) == 700e6, "the average count was filed in millions"
+    assert f([6.1e9], 6.1e6, 6.0e6) == 6.0e6, "the cover count is 1,000 times too high"
+    assert f([1e9, 1e8], 1e8, 1e8) == 1e9, "a 10-for-1 split since the annual report"
+    assert f([317e6, 636e6], 643e6, 642e6) == 317e6, "a 1-for-2 reverse split since the annual report"
+    assert f([252e6, 244e6], 813e6, 817e6) == 817e6, "the covers count one of two share classes"
+    assert f(None, 500e6, 500e6) == 500e6 and f(None, 500e6, None) is None and f(None, 500e6, 500) is None and f(None, 5e5, 500e6) == 500e6
+    annual = lambda v: {"units": {"USD": [{"start": "2025-05-01", "end": "2026-04-30", "val": v, "form": "10-K", "filed": "2026-06-23"}]}}
+    facts = {"us-gaap": {"RevenueFromContractWithCustomerExcludingAssessedTax": annual(2.5e9), "Revenues": annual(11e9)}}
+    assert financials.build(facts)[0][-1]["revenue"] == 11e9, "stock page revenue"
+
+
 def check_account():
     import os as _os
     from core import account
@@ -161,7 +181,12 @@ def check_v2():
     assert ov["multiples"]["pe"] and ov["multiples"]["market_cap"], "multiples need a price"
     assert sum(1 for b in ov["bands"] if b["enough"]) >= 5, ov["bands"]
     assert ov["score"]["overall"] is not None and "same industry" in ov["score"]["peers"], ov["score"]["peers"]
-    assert ov["next_earnings"] == "2026-12-18", ov["next_earnings"]
+    from datetime import date, timedelta
+    due = date(2026, 12, 19)   # a year after the last one, then a quarter later once it has passed
+    while due < date.today() - timedelta(days=3):
+        due += timedelta(days=91)
+    due -= timedelta(days=1)   # all of these are Saturdays: moved to Friday
+    assert ov["next_earnings"] == due.isoformat(), ov["next_earnings"]
     sh = app.ROUTES["stock/shorts"]["fn"](ticker="AAPL")
     assert sh["latest"]["label"] and len(sh["fails"]) == 11, sh.get("errors")
     st = app.ROUTES["stock/stakes"]["fn"](ticker="AAPL")
@@ -171,10 +196,11 @@ def check_v2():
     assert len(pol["rows"]) == 2 and pol["verdict"]["buys"] == 1, pol
     inv = app.ROUTES["stock/investors"]["fn"](ticker="AAPL")
     assert inv["ready"] and inv["held_by"] == 1, inv
-    cal = app.ROUTES["calendar/earnings"]["fn"](week="2026-12-14")
+    cal = app.ROUTES["calendar/earnings"]["fn"](week=(due - timedelta(days=4)).isoformat())
     assert sum(len(v) for v in cal["days"].values()) >= 1, cal
     scr = app.ROUTES["screener/table"]["fn"]()
     assert scr["ready"] and len(scr["rows"]) == 23 and any(r["score"] for r in scr["rows"]), "screener"
+    check_market_figures(scr)
     ev = app.ROUTES["stock/event-text"]["fn"](url="https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/8k.htm")
     assert "press release" in ev["paragraphs"][0], ev
     status, ctype, body, _ = app.handle("GET", "/stock/AAPL/score", "")

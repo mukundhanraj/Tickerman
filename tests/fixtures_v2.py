@@ -97,6 +97,20 @@ def yahoo_chart(symbol):
                                             "timestamp": ts, "indicators": {"quote": [{"close": closes, "volume": vols}], "adjclose": [{"adjclose": closes}]}}], "error": None}})
 
 
+# Like Sunbelt Rentals: the newest filing is a proxy statement that gives net income in millions, most revenue is
+# rental income (not contract revenue), and the shares outstanding are on the covers of its quarterly reports.
+SUN = 900005
+
+
+def concept(url):
+    cik, tag = re.search(r"CIK(\d+)/us-gaap/(\w+)\.json", url).groups()
+    year = lambda y: {"start": f"{y}-01-01", "end": f"{y}-12-31"}
+    rows = [dict(year(y), val=v, form="10-K", filed="2026-02-20", accn="x") for y, v in ((2024, 1.4e9), (2025, 1.5e9))]
+    rows += [dict(year(y), val=v, form="DEF 14A", filed="2026-07-20", accn="proxy") for y, v in ((2024, 1400), (2025, 1500))]
+    assert int(cik) == SUN and tag == "NetIncomeLoss", url
+    return json.dumps({"cik": SUN, "tag": tag, "units": {"USD": rows}})
+
+
 def frame(url):
     tag = re.search(r"frames/[\w-]+/(\w+)/", url).group(1)
     period = url.rsplit("/", 1)[1].replace(".json", "")
@@ -107,10 +121,17 @@ def frame(url):
             "AssetsCurrent": 60e9, "LiabilitiesCurrent": 40e9, "CashAndCashEquivalentsAtCarryingValue": 15e9,
             "LongTermDebtNoncurrent": 25e9, "PaymentsOfDividends": 3e9, "ShareBasedCompensation": 2e9,
             "DepreciationDepletionAndAmortization": 4e9, "InterestExpense": 1e9}.get(tag)
+    own = {"NetIncomeLoss": (1500 if year >= 2025 else 1400, "proxy"), "EarningsPerShareDiluted": (3.0, "x"),
+           "WeightedAverageNumberOfDilutedSharesOutstanding": (500e6, "x"), "EntityCommonStockSharesOutstanding": (480e6, "q"),
+           "RevenueFromContractWithCustomerExcludingAssessedTax": (2.5e9, "x"), "Revenues": (11e9, "x")}.get(tag)
+    sun = [{"accn": own[1], "cik": SUN, "entityName": "Sun", "start": f"{year}-01-01", "end": f"{year}-12-31", "val": own[0]}] if own else []
     if base is None:
-        return json.dumps({"data": []})
+        return json.dumps({"data": sun})
     data = []
     for n, cik in enumerate(FRAME_CIKS):
+        if sun and cik == SUN:
+            data += sun
+            continue
         k = 0.4 + n * 0.09
         v = base * k * (1.06 if year >= 2025 else 1.0)
         data.append({"accn": "x", "cik": cik, "entityName": f"Company {cik}", "loc": "US-CA", "end": f"{year}-12-31", "val": round(v, 2)})
@@ -196,6 +217,8 @@ def route(url, body):
         return json.dumps({"spark": {"result": [{"symbol": s, "response": [{"meta": {"regularMarketPrice": 100.0 + i}}]} for i, s in enumerate(syms)]}})
     if "/api/xbrl/frames/" in url:
         return frame(url)
+    if "/api/xbrl/companyconcept/" in url:
+        return concept(url)
     m = re.search(r"submissions/CIK(\d+)\.json", url)
     if m:
         return json.dumps(submissions(int(m.group(1))))

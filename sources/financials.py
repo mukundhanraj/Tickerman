@@ -174,8 +174,19 @@ def _snap(series, end, tol=10):
     return None
 
 
+def _revenue_tags(facts, tags):
+    """Contract revenue leaves out rentals, insurance premiums and interest. If the latest annual total ("Revenues") is
+    larger, read the total first, for every period."""
+    part, total = (extract(facts, "d", [t])[1] for t in (tags[0], "Revenues"))
+    both = [e for e in part if e in total]
+    if both and total[max(both)][1] > part[max(both)][1] * 1.02:
+        return ["Revenues"] + [t for t in tags if t != "Revenues"]
+    return tags
+
+
 def build(facts):
-    raw = {k: extract(facts, kind, tags) for k, (_, _, tags, kind) in ITEMS.items()}
+    raw = {k: extract(facts, kind, _revenue_tags(facts, tags) if k == "revenue" else tags)
+           for k, (_, _, tags, kind) in ITEMS.items()}
     # annual period ends come from revenue / net income / operating cash flow
     ends_a = sorted({e for k in ("revenue", "net_income", "operating_cash_flow", "total_assets")
                      for e in (raw[k][1].keys() if ITEMS[k][3] != "i" else [])})
