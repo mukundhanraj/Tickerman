@@ -92,7 +92,7 @@
       const tab = TABS.some(([id]) => id === p.tab) ? p.tab : 'congress';
       const body = h('div');
       root.append(h('h1', {}, 'Smart money'),
-        h('nav', { class: 'subnav' }, TABS.map(([id, l]) => h('a', { href: `/smart/${id}`, 'aria-current': id === tab ? 'page' : null }, l))), body);
+        Tickerman.subnav('Smart money pages', TABS.map(([id, l]) => [id, l, `/smart/${id}`]), tab), body);
       ({ congress, investors, insiders })[tab](body, p.id);
     },
   });

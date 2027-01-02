@@ -1,6 +1,6 @@
 # Tickerman: your stock research website
 
-Tickerman (formerly Gains) is a personal stock research website. Version 2.1 added the new look: a dark theme with a left sidebar, a top bar with search, and card panels (a light theme is one click away in the sidebar). Every stock has its own address, such as `/stock/LLY`, with these tabs:
+Tickerman (formerly Gains) is a personal stock research website. Version 3.0 has a redesigned look: one menu grouped by task (a bottom bar on phones), dark and light themes, a text-size control, and plain-English explanations for finance terms. Press `/` to search. Design rules are in `docs/DESIGN.md`. Every stock has its own address, such as `/stock/LLY`, with these tabs:
 
 - **Overview**: price chart (1 day to all time), the Multiples & Size panel (market cap, P/E, 5-year median P/E, EV/EBITDA, P/OCF, P/FCF, P/B, P/S, PEG, growth, margins, dividend, 52-week range, next earnings), 5-year valuation bands (undervalued, fair or overvalued against the stock's own history), the score card, smart-money verdicts, trailing-twelve-month bar charts and recent events.
 - **Score**: six categories (profitability, growth, management, financial health, dividends, valuation) from about 50 metrics, each rated 0-5 against industry peers, plus a score history chart back to 2017.

@@ -1,7 +1,7 @@
 /* Quant tools: correlation matrix, risk/return statistics and a regression for a list of tickers. */
 (function () {
   const { h, fmt, api, page, table, tabs, searchBox, scatter } = Tickerman;
-  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, title, more || ''), ...kids);
+  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, title, more || ''), ...kids);
   const mine = () => { try { return [...new Set([...JSON.parse(localStorage.getItem('gains.portfolio') || '[]').map(p => p.ticker), ...JSON.parse(localStorage.getItem('gains.watchlist') || '[]')])]; } catch { return []; } };
   const heat = v => {
     if (v == null) return '';
@@ -24,8 +24,8 @@
         if (st.t.length < 2) { body.replaceChildren(h('p', { class: 'muted' }, 'Add at least two tickers.')); return; }
         api('quant/analysis', { tickers: st.t.join(','), years: st.years }).then(d => {
           const n = d.tickers;
-          const corr = h('div', { class: 'scroll' }, h('table', { class: 'heat' },
-            h('thead', {}, h('tr', {}, h('th', {}, ''), n.map(t => h('th', { class: 'n' }, t)))),
+          const corr = h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'Correlation table' }, h('table', { class: 'heat' },
+            h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Item')), n.map(t => h('th', { class: 'n' }, t)))),
             h('tbody', {}, d.matrix.map((row, i) => h('tr', {}, h('th', {}, n[i]), row.map((v, j) => h('td', { class: 'n', style: i === j ? '' : heat(v), title: `${n[i]} vs ${n[j]}` }, v == null ? '—' : v.toFixed(2))))))));
           const stats = table([{ label: 'Ticker', get: r => h('a', { href: `/stock/${encodeURIComponent(r.ticker)}` }, h('b', {}, r.ticker)) },
             { label: 'Yearly return', n: 1, get: r => h('span', { class: r.cagr >= 0 ? 'good' : 'bad' }, fmt.signed(r.cagr, 1, '%')) },

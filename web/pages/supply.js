@@ -11,7 +11,7 @@
 
   function details(box, n, kind) {
     box.replaceChildren(h('section', { class: 'panel' },
-      h('div', { class: 'panel-h' }, n.name, n.ticker ? h('span', { class: 'badge' }, n.ticker) : h('span', { class: 'badge' }, 'not US-listed'),
+      h('h2', { class: 'panel-h' }, n.name, n.ticker ? h('span', { class: 'badge' }, n.ticker) : h('span', { class: 'badge' }, 'not US-listed'),
         h('span', { class: 'badge ' + (kind === 'customer' ? 'good' : kind === 'supplier' ? 'info' : 'watch') }, kind)),
       n.ticker ? h('div', { class: 'row', style: 'margin-bottom:10px' }, h('a', { class: 'btn sm red', href: `/supply/${encodeURIComponent(n.ticker)}` }, 'Map this company'),
         h('a', { class: 'btn sm', href: `/stock/${encodeURIComponent(n.ticker)}` }, 'Stock page'),
@@ -25,7 +25,7 @@
     const S = (d.groups.supplier || []).slice(0, 12), C = (d.groups.customer || []).slice(0, 12), P = (d.groups.partner || []).slice(0, 8);
     const wrap = h('div', { class: 'flow' });
     const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Supply chain of ${d.name}`);
+    svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', `Supply chain of ${d.name}`);
     wrap.append(svg);
     const draw = () => {
       const W = Math.max(320, wrap.clientWidth || 900);
@@ -117,11 +117,11 @@
         const shown = [...(g.supplier || []).slice(0, 12), ...(g.customer || []).slice(0, 12), ...(g.partner || []).slice(0, 8), ...(g.competitor || []).slice(0, 20)];
         const tickers = [...new Set([d.ticker, ...shown.map(n => n.ticker).filter(Boolean)])];
         const extra = ['competitor', 'lender', 'mentioned'].filter(k2 => (g[k2] || []).length);
-        const others = h('div', { class: 'panels' }, extra.map(k2 => h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, d.labels[k2], h('span', { class: 'badge' }, String(g[k2].length))), list(g[k2].slice(0, 20), k2, detailBox))));
-        const draw = () => others.replaceChildren(...extra.map(k2 => h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, d.labels[k2], h('span', { class: 'badge' }, String(g[k2].length))), list(g[k2].slice(0, 20), k2, detailBox))));
+        const others = h('div', { class: 'panels' }, extra.map(k2 => h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, d.labels[k2], h('span', { class: 'badge' }, String(g[k2].length))), list(g[k2].slice(0, 20), k2, detailBox))));
+        const draw = () => others.replaceChildren(...extra.map(k2 => h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, d.labels[k2], h('span', { class: 'badge' }, String(g[k2].length))), list(g[k2].slice(0, 20), k2, detailBox))));
         const empty = !(g.supplier || []).length && !(g.customer || []).length && !(g.partner || []).length;
         box.replaceWith(h('div', {},
-          h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, `${d.name} (${d.ticker})`, h('a', { class: 'more', href: `/stock/${d.ticker}` }, 'Stock page ›')),
+          h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, `${d.name} (${d.ticker})`, h('a', { class: 'more', href: `/stock/${d.ticker}` }, 'Stock page ›')),
             h('div', { class: 'legend' }, h('span', {}, h('b', { style: 'color:var(--info)' }, '━ '), 'sells to it (supplier)'), h('span', {}, h('b', { style: 'color:var(--good)' }, '━ '), 'buys from it (customer)'), h('span', {}, h('b', { style: 'color:var(--watch)' }, '━ '), 'partner'),
               h('span', {}, h('b', { class: 'good' }, '▮ '), 'up 5%+ in a month'), h('span', {}, h('b', { class: 'bad' }, '▮ '), 'down 5%+')),
             empty ? h('p', { class: 'muted' }, 'Its filings name no suppliers, customers or partners we could recognise. Many companies don\'t name them; see the lists below.') : chart),

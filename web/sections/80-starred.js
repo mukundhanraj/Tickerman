@@ -3,7 +3,7 @@
   const { h, fmt, stars, saveStars } = Tickerman;
 
   Tickerman.section({
-    id: 'starred', title: '★ Starred', order: 80,
+    id: 'starred', title: 'Starred', order: 80,
     render(root) {
       const box = h('div');
       const draw = () => {

@@ -2,7 +2,7 @@
    and new IPO filings matched to their backers. */
 (function () {
   const { h, fmt, api, page, table, tabs } = Tickerman;
-  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, title, more || ''), ...kids);
+  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, title, more || ''), ...kids);
   const kindBadge = k => h('span', { class: 'badge ' + (k === 'VC' ? 'info' : '') }, k || '');
   const conf = c => h('span', { class: 'small ' + (/^(High|Exact)/.test(c || '') ? 'good' : /^Medium/.test(c || '') ? 'warn' : 'muted') }, c || '');
   const srcLink = s => s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.source || 'Source') : '';
@@ -54,7 +54,7 @@
   function searchBox(body) {
     const input = h('input', { type: 'search', class: 'q', placeholder: 'Who owns… (e.g. Anthropic, SpaceX, Stripe, Rivian)', 'aria-label': 'Company to look up' });
     input.addEventListener('keydown', e => { if (e.key === 'Enter' && input.value.trim()) Tickerman.go(`/owners/company/${encodeURIComponent(input.value.trim())}`); });
-    return h('div', { class: 'search' }, input);
+    return h('div', { class: 'search' }, Tickerman.icon('search'), input);
   }
 
   page({
@@ -98,7 +98,7 @@
               { label: '', get: r => h('a', { class: 'small', href: ownersHref(r.name) }, 'Who owns it') }], d.holdings),
             d.sold.length ? h('p', { class: 'small muted' }, 'Sold out last quarter: ' + d.sold.join(', ')) : '') : '',
           d.portfolio.length ? panel(`Portfolio companies (${d.portfolio.length})`, h('a', { class: 'small', href: d.portfolio_url, target: '_blank', rel: 'noopener' }, 'from the firm\'s website'),
-            h('div', { class: 'search' }, q), list,
+            h('div', { class: 'search' }, Tickerman.icon('search'), q), list,
             h('p', { class: 'small muted' }, 'Green = marked public by the firm. Firms list current and past investments; they don\'t publish how much they own.')) : '',
           h('p', { class: 'small muted' }, 'Sources: ', d.sources)));
         drawList();

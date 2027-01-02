@@ -32,7 +32,7 @@
     const line = (k, v) => v ? h('p', { style: 'margin:6px 0' }, h('b', {}, k + ' '), v) : null;
     return h('article', { class: 'card', id: `tech-${t.id}` },
       h('div', { class: 'row', style: 'justify-content:space-between' },
-        h('h3', { style: 'font-size:22px;margin:0' }, t.name, t.emerging ? h('span', { class: 'pill red', style: 'margin-left:10px;vertical-align:3px' }, 'Emerging') : null),
+        h('h2', { style: 'font-size:1.35rem;margin:0' }, t.name, t.emerging ? h('span', { class: 'pill red', style: 'margin-left:10px;vertical-align:3px' }, 'Emerging') : null),
         starBtn({ id: `tech:${t.id}`, type: 'Technology', title: t.name, url: '/money' })),
       h('p', { class: 'muted', style: 'margin:4px 0 10px' }, t.what),
       line('United States:', t.us), line('India:', t.india), line('China:', t.china), line('Europe (EU):', t.eu), line('Elsewhere:', t.others), line('What to watch:', t.watch),

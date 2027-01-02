@@ -4,7 +4,7 @@
   const GROUPS = ['Indices', 'Crypto', 'Forex', 'Commodities', 'Futures'];
   const chg = v => h('span', { class: v == null ? 'muted' : v >= 0 ? 'good' : 'bad' }, fmt.signed(v, 2, '%'));
   const price = (v, g) => v == null ? '—' : g === 'Forex' ? fmt.num(v, 4) : fmt.num(v, v >= 1000 ? 0 : 2);
-  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, h('div', { class: 'panel-h' }, title, more || ''), ...kids);
+  const panel = (title, more, ...kids) => h('section', { class: 'panel' }, h('h2', { class: 'panel-h' }, title, more || ''), ...kids);
 
   function chartFor(sym, name, holder) {
     holder.replaceChildren(h('div', { class: 'spin' }, `Loading ${name}…`));
@@ -15,8 +15,8 @@
         const pts = d.points.slice(-span);
         body.replaceChildren(multiLine([
           { name, color: 'var(--ink)', points: pts.map(p => ({ x: p.d, y: p.c })) },
-          { name: '50-day', color: '#2f7fd8', width: 1.4, points: pts.map(p => ({ x: p.d, y: p.sma50 })) },
-          { name: '200-day', color: 'var(--red)', width: 1.4, points: pts.map(p => ({ x: p.d, y: p.sma200 })) }], { label: name, height: 280 }));
+          { name: '50-day', color: 'var(--c2)', width: 1.4, points: pts.map(p => ({ x: p.d, y: p.sma50 })) },
+          { name: '200-day', color: 'var(--c3)', width: 1.4, points: pts.map(p => ({ x: p.d, y: p.sma200 })) }], { label: name, height: 280 }));
       };
       holder.replaceChildren(panel(`${name} (${sym})`, h('a', { class: 'more', href: `/stock/${encodeURIComponent(sym)}/technicals` }, 'Full technicals ›'),
         h('div', { class: 'row' }, tabs([{ id: '22', label: '1M' }, { id: '66', label: '3M' }, { id: '250', label: '1Y' }, { id: '1300', label: '5Y' }], v => { span = +v; draw(); }, '250')),
@@ -29,7 +29,7 @@
     const holder = h('div');
     root.append(h('div', { class: 'spin' }, 'Loading markets…'), holder);
     api('markets/overview', group ? { group } : {}).then(d => {
-      const grid = h('div', { class: 'panels' });
+      const grid = h('div', { class: 'panels wide' });
       for (const g of d.groups) {
         grid.append(panel(g.name, '', table([
           { label: 'Name', get: r => h('a', { href: `/asset/${encodeURIComponent(r.symbol)}` }, h('b', {}, r.name), h('div', { class: 'small muted' }, r.symbol)) },
@@ -46,7 +46,7 @@
     api('markets/yield-curve').then(d => {
       if (d.error) { root.firstElementChild.replaceWith(h('div', { class: 'err' }, d.error)); return; }
       const order = d.curves.Today.map(p => p.maturity);
-      const colors = { Today: 'var(--red)', '1 month ago': '#2f7fd8', '1 year ago': 'var(--mute)' };
+      const colors = { Today: 'var(--c2)', '1 month ago': 'var(--c3)', '1 year ago': 'var(--mute)' };
       const today = Object.fromEntries(d.curves.Today.map(p => [p.maturity, p.yield]));
       root.firstElementChild.replaceWith(h('div', {},
         h('div', { class: 'stats' },

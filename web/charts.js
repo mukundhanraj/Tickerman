@@ -1,7 +1,7 @@
 /* Extra charts for the stock pages: bars, price with ranges, score history, valuation band, rating dots,
    multi-line compare. All plain SVG, redrawn on resize. Adds to window.Tickerman. */
 (function () {
-  const { h, fmt } = Tickerman;
+  const { h, fmt, chartLabel } = Tickerman;
   const NS = 'http://www.w3.org/2000/svg';
   const tipEl = () => document.getElementById('tip');
   const showTip = (ev, text) => { const t = tipEl(); t.hidden = false; t.textContent = text; t.style.left = Math.min(ev.clientX + 12, innerWidth - 270) + 'px'; t.style.top = (ev.clientY + 14) + 'px'; };
@@ -21,9 +21,9 @@
   // bars: [{x, y, f?}] — f marks projected bars (drawn hollow)
   function barChart(points, opts = {}) {
     const pts = points.filter(p => p.y != null && !isNaN(p.y));
-    return svgBox('bars-c', opts.label, opts.height || 150, (svg, el, W, H) => {
+    return svgBox('bars-c', chartLabel(opts.label || 'Bar chart', pts, opts.format || fmt.usd), opts.height || 150, (svg, el, W, H) => {
       if (!pts.length) { const t = el('text', { x: 8, y: 20 }); t.textContent = 'No data'; return; }
-      const padL = opts.axis === false ? 4 : 52, padB = 18, padT = 6;
+      const padL = opts.axis === false ? 4 : 62, padB = 18, padT = 6;
       let lo = Math.min(0, ...pts.map(p => p.y)), hi = Math.max(0, ...pts.map(p => p.y));
       if (lo === hi) hi = lo + 1;
       const Y = v => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
@@ -37,8 +37,8 @@
         r.addEventListener('pointermove', ev => showTip(ev, `${p.x}${p.f ? ' (projected)' : ''}: ${(opts.format || fmt.usd)(p.y)}`));
         r.addEventListener('pointerleave', hideTip);
       });
-      const step = Math.ceil(pts.length / Math.max(1, Math.floor((W - padL) / 54)));
-      pts.forEach((p, i) => { if (i % step === 0 || i === pts.length - 1) { const t = el('text', { x: padL + i * bw + bw / 2, y: H - 4, 'text-anchor': 'middle' }); t.textContent = String(p.x).slice(0, opts.xlen || 7); } });
+      const step = Math.ceil(pts.length / Math.max(1, Math.floor((W - padL) / 66)));
+      pts.forEach((p, i) => { if ((pts.length - 1 - i) % step === 0 && (i === pts.length - 1 || padL + i * bw + bw / 2 > 22)) { const t = el('text', { x: i === pts.length - 1 ? W - 2 : padL + i * bw + bw / 2, y: H - 4, 'text-anchor': i === pts.length - 1 ? 'end' : 'middle' }); t.textContent = String(p.x).slice(0, opts.xlen || 7); } });
     });
   }
 
@@ -118,7 +118,7 @@
   // 0-5 rating as five segments
   function rating(v) {
     const cls = v == null ? 'neutral' : v >= 3.5 ? 'good' : v >= 2.5 ? 'watch' : 'bad';
-    return h('span', { class: `rate ${cls}`, title: v == null ? 'Not rated' : `${v} of 5` }, [0, 1, 2, 3, 4].map(i => h('i', { class: v != null && v >= i + 0.5 ? 'on' : '' })));
+    return h('span', { class: `rate ${cls}`, role: 'img', 'aria-label': v == null ? 'Not rated' : `${v} out of 5`, title: v == null ? 'Not rated' : `${v} of 5` }, [0, 1, 2, 3, 4].map(i => h('i', { class: v != null && v >= i + 0.5 ? 'on' : '' })));
   }
 
   // verdict: badge, buys-vs-sells bar, optional money totals at each end
