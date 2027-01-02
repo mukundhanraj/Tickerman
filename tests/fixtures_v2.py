@@ -6,6 +6,7 @@ import re
 import zipfile
 import zlib
 from datetime import date, datetime, timedelta, timezone
+from urllib.error import HTTPError
 
 import fixtures
 
@@ -210,7 +211,7 @@ def route(url, body):
         if "202611" in url:
             return ftd_zip()
         import urllib.error
-        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        raise HTTPError(url, 404, "Not Found", {}, None)
     if "-index-headers.html" in url:
         return headers(url)
     if url.endswith("sc13g.txt"):
@@ -221,7 +222,7 @@ def route(url, body):
         if "2026FD" in url:
             return house_zip()
         import urllib.error
-        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        raise HTTPError(url, 404, "Not Found", {}, None)
     if "ptr-pdfs" in url:
         return ptr_pdf(url.rsplit("/", 1)[1].replace(".pdf", ""))
     if url.endswith("8k.htm"):
@@ -237,6 +238,13 @@ def route(url, body):
     if "finnhub.io/api/v1/company-news" in url:
         return json.dumps([{"headline": "Apple story 1", "url": "https://x/1", "source": "Dup", "datetime": 1765900000},
                            {"headline": "Finnhub only", "url": "https://x/2", "source": "CNBC", "datetime": 1766000000, "summary": "s"}])
+    m = re.search(r"app\.sentisense\.ai/api/v1/analyst/([^/]+)/consensus", url)
+    if m:
+        codes = {"NVDA": 404, "MSFT": 429}
+        if m.group(1) in codes:
+            raise HTTPError(url, codes[m.group(1)], "x", {}, None)
+        return json.dumps({"isPreview": True, "data": {"ticker": "AAPL", "targetLow": 200, "targetMean": 320, "targetHigh": 400, "targetMedian": None,
+                                                      "numberOfAnalysts": 31, "strongBuy": 0, "buy": 0, "hold": 0, "updatedAt": "2026-12-20T00:00:00Z"}})
     if "finnhub.io/api/v1/stock/recommendation" in url:
         return json.dumps([{"period": "2026-12-01", "strongBuy": 10, "buy": 20, "hold": 8, "sell": 1, "strongSell": 0}])
     if "alphavantage.co/query" in url and "OVERVIEW" in url:

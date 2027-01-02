@@ -80,6 +80,7 @@ Not investment advice. Data can be revised by its publishers.
 - **Calendar → Economy**: Fed rate decisions (from the Fed's own calendar) and BLS releases (CPI, jobs, PPI, JOLTS).
 - Optional free keys switch on more. Add them in Vercel → Settings → Environment Variables, then redeploy:
   - `FMP_API_KEY` (financialmodelingprep.com): analyst price targets, ratings, forward EPS and forward P/E.
+  - `SENTISENSE_API_KEY` (sentisense.ai): average, low and high price targets for about 1,500 US stocks.
   - `FINNHUB_API_KEY` (finnhub.io): rating trend and more news.
   - `FRED_API_KEY` (fred.stlouisfed.org): GDP, PCE, retail sales and other release dates in the economic calendar.
 - Earnings call transcripts have no free source we may use, so the News tab links to the company's investor-relations page.

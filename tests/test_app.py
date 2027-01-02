@@ -337,8 +337,16 @@ def check_v25():
         config.FMP_KEY = config.FINNHUB_KEY = ""
         an = app.ROUTES["stock/analyst"]["fn"](ticker="AAPL")
         assert an["target"] and not an.get("setup"), "Alpha Vantage alone is enough"
+        config.ALPHAVANTAGE_KEY, config.FINNHUB_KEY, config.SENTISENSE_KEY = "", "k2", "k5"
+        an = app.ROUTES["stock/analyst"]["fn"](ticker="AAPL")
+        assert an["target"]["targetConsensus"] == 320 and an["target"]["targetLow"] == 200 and an["target"]["analysts"] == 31, an
+        assert an["target"]["upside"] is not None and an["ratings"]["buy"] == 20 and "SentiSense" in an["sources"] and not an["errors"], an
+        an = app.ROUTES["stock/analyst"]["fn"](ticker="NVDA")
+        assert "target" not in an and not an["errors"], "a stock SentiSense doesn't cover is not an error"
+        an = app.ROUTES["stock/analyst"]["fn"](ticker="MSFT")
+        assert "target" not in an and an["target_failed"] and "limit" in an["errors"][0] and "k5" not in str(an), an
     finally:
-        config.FMP_KEY = config.FINNHUB_KEY = config.FRED_KEY = config.ALPHAVANTAGE_KEY = ""
+        config.FMP_KEY = config.FINNHUB_KEY = config.FRED_KEY = config.ALPHAVANTAGE_KEY = config.SENTISENSE_KEY = ""
 
 
 def check_routes():
